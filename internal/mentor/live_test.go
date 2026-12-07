@@ -37,11 +37,10 @@ func TestLiveClaude(t *testing.T) {
 	}
 	for _, l := range learners {
 		t.Run(l.name, func(t *testing.T) {
-			// The same deadline the app gives one Mentor call by default (MENTOR_LLM_TIMEOUT=20s).
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			defer cancel()
 			req := mentor.Request{UserName: "Test", Skills: l.skills, Goal: "Go backend with GraphQL", Steps: steps}
 
+			ctx, cancel := callContext()
+			defer cancel()
 			start := time.Now()
 			tl, err := c.Tailor(ctx, req)
 			if err != nil {
@@ -54,11 +53,20 @@ func TestLiveClaude(t *testing.T) {
 			}
 			t.Logf("%s: %dh in total (graph estimate 64h), %s; summary: %s", l.name, total, time.Since(start).Round(time.Millisecond), tl.Summary)
 
-			ans, err := c.Ask(ctx, req, "What should I do first this week?")
+			actx, acancel := callContext()
+			defer acancel()
+			start = time.Now()
+			ans, err := c.Ask(actx, req, "What should I do first this week?")
 			if err != nil {
 				t.Fatalf("Ask: %v", err)
 			}
-			t.Logf("answer: %s", ans)
+			t.Logf("answer (%s): %s", time.Since(start).Round(time.Millisecond), ans)
 		})
 	}
+}
+
+// callContext gives one call the deadline the app gives one Mentor call by default
+// (MENTOR_LLM_TIMEOUT=20s): Tailor and Ask each get their own, as in production.
+func callContext() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), 20*time.Second)
 }
