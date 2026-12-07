@@ -20,8 +20,9 @@ import (
 	"github.com/rafaelqueiroz89/mentor/internal/profile"
 )
 
-// ErrNotFound is returned when no user has the requested id.
-var ErrNotFound = errors.New("user not found")
+// ErrNotFound is returned when no user has the requested id. It is profile.ErrNotFound, so
+// callers outside this package need not import it.
+var ErrNotFound = profile.ErrNotFound
 
 type document struct {
 	Users map[string]profile.User `json:"users"`

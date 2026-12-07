@@ -12,6 +12,9 @@ import (
 // ErrInvalid marks input that fails validation. Callers check it with errors.Is.
 var ErrInvalid = errors.New("invalid input")
 
+// ErrNotFound marks a missing user or step. Callers check it with errors.Is.
+var ErrNotFound = errors.New("not found")
+
 // Level is self-assessed proficiency in a skill.
 type Level int
 

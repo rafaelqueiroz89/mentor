@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -157,4 +158,29 @@ func Classify(err error) Reason {
 	default:
 		return ReasonAPI
 	}
+}
+
+var httpStatus = regexp.MustCompile(`HTTP \d{3}`)
+
+// Detail extracts a short, user-safe detail from an Advisor error: the validation failure for
+// invalid output, or the HTTP status for an API failure. It returns "" when there is none.
+func Detail(err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := err.Error()
+	switch Classify(err) {
+	case ReasonInvalid:
+		if _, after, ok := strings.Cut(msg, ErrInvalidOutput.Error()+": "); ok {
+			return after
+		}
+	case ReasonAPI:
+		if m := httpStatus.FindString(msg); m != "" {
+			return m
+		}
+		if strings.Contains(msg, "network error") {
+			return "network error"
+		}
+	}
+	return ""
 }
