@@ -195,9 +195,12 @@ func (s *Server) uiSetGoal(w http.ResponseWriter, r *http.Request) {
 	}
 	g := profile.Goal{Kind: profile.GoalKind(r.PostForm.Get("kind")), Target: r.PostForm.Get("target")}
 	for _, v := range r.PostForm["skill_id"] {
-		if id, err := strconv.Atoi(v); err == nil && id > 0 {
-			g.SkillIDs = append(g.SkillIDs, id)
+		id, err := strconv.Atoi(strings.TrimSpace(v))
+		if err != nil || id <= 0 {
+			s.back(w, r, fmt.Errorf("%w: skill id %q is not a positive integer", errBadRequest, v), "#goal")
+			return
 		}
+		g.SkillIDs = append(g.SkillIDs, id)
 	}
 	_, err := s.svc.SetGoal(r.Context(), r.PathValue("id"), g)
 	s.back(w, r, err, "#goal")

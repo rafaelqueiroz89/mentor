@@ -129,5 +129,5 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   Trade-off: full page reloads, fine for this scale.
 - **Agent's role:** the agent built both layers on the same `app.Service` and drove the UI in a
   browser to check the fallback banner before committing.
-- **Commits:**
+- **Commits:** `4636930`, `e402a7b`
 - **Looking back:**

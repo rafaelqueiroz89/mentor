@@ -17,7 +17,7 @@ func TestParseConfig(t *testing.T) {
 	}{
 		{
 			name: "defaults",
-			want: config{addr: ":8080", data: "data/mentor.json", model: mentoradv.DefaultModel, timeout: 20 * time.Second},
+			want: config{addr: "127.0.0.1:8080", data: "data/mentor.json", model: mentoradv.DefaultModel, timeout: 20 * time.Second},
 		},
 		{
 			name: "environment",

@@ -2,7 +2,7 @@
 //
 // Configuration comes from flags, each with an environment variable default:
 //
-//	-addr     MENTOR_ADDR         listen address (default :8080)
+//	-addr     MENTOR_ADDR         listen address (default 127.0.0.1:8080, this machine only)
 //	-data     MENTOR_DATA         JSON data file (default data/mentor.json)
 //	-model    MENTOR_MODEL        Claude model (default claude-opus-5-5)
 //	-timeout  MENTOR_LLM_TIMEOUT  deadline for one Mentor call (default 20s)
@@ -61,7 +61,7 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	fs := flag.NewFlagSet("mentor", flag.ContinueOnError)
 	var c config
 	var fault string
-	fs.StringVar(&c.addr, "addr", env("MENTOR_ADDR", ":8080"), "listen address")
+	fs.StringVar(&c.addr, "addr", env("MENTOR_ADDR", "127.0.0.1:8080"), "listen address; Mentor has no login, so keep it on loopback")
 	fs.StringVar(&c.data, "data", env("MENTOR_DATA", "data/mentor.json"), "JSON data file")
 	fs.StringVar(&c.model, "model", env("MENTOR_MODEL", mentoradv.DefaultModel), "Claude model id")
 	fs.StringVar(&fault, "fault", env("MENTOR_FAULT", ""), "inject a Mentor failure: timeout, error or invalid")
@@ -151,10 +151,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, log *sl
 		return fmt.Errorf("listen: %w", err)
 	case <-ctx.Done():
 	}
-	log.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// Give in-flight requests time to finish, including a Mentor call that runs to its deadline
+	// and then answers with the fallback.
+	grace := c.timeout + 5*time.Second
+	log.Info("shutting down", "grace", grace)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), grace)
 	defer cancel()
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		httpSrv.Close() // grace expired: drop what is left
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	return nil

@@ -1,7 +1,7 @@
 # Mentor
 
-Learning paths for developers moving into a new stack. Built in **Go** (1.22+ standard library,
-tested on Go 1.27) for the Proxify "Go beyond your stack" hackathon. The brief is in
+Learning paths for developers moving into a new stack. Built in **Go** (standard library
+net/http routing, Go 1.27) for the Proxify "Go beyond your stack" hackathon. The brief is in
 [CHALLENGE.md](CHALLENGE.md); the decisions behind the build are in [.worklog/README.md](.worklog/README.md).
 
 You tell Mentor what you know (skills, levels, years) and where you want to go (a role, a stack
@@ -22,7 +22,8 @@ down or wrong, Mentor keeps working on the deterministic path and says why.
 
 ## Run it locally
 
-Requirements: Go 1.22 or newer. No database, no other services.
+Requirements: Go 1.27 or newer (`go.mod` says 1.27.4; an older `go` with the default
+`GOTOOLCHAIN=auto` downloads it). No database, no other services.
 
 ```powershell
 git clone https://github.com/rafaelqueiroz89/mentor.git
@@ -33,7 +34,7 @@ go run ./cmd/mentor
 
 On macOS or Linux: `export ANTHROPIC_API_KEY=...` then `go run ./cmd/mentor`.
 
-Open <http://localhost:8080>, create a profile, add a few skills, pick a goal, then press
+Open <http://127.0.0.1:8080>, create a profile, add a few skills, pick a goal, then press
 **Tailor with Mentor**. Data is saved to `data/mentor.json` (git-ignored).
 
 ### Configuration
@@ -42,7 +43,7 @@ Every flag has an environment variable; flags win.
 
 | Flag | Environment | Default | Meaning |
 |---|---|---|---|
-| `-addr` | `MENTOR_ADDR` | `:8080` | listen address |
+| `-addr` | `MENTOR_ADDR` | `127.0.0.1:8080` | listen address (loopback: see below) |
 | `-data` | `MENTOR_DATA` | `data/mentor.json` | data file |
 | `-model` | `MENTOR_MODEL` | `claude-opus-5-5` | Claude model |
 | `-timeout` | `MENTOR_LLM_TIMEOUT` | `20s` | deadline for one Mentor call, retries included |
@@ -121,3 +122,10 @@ Built with Claude Code. The agent configuration is committed: [CLAUDE.md](CLAUDE
 rules), [.claude/settings.json](.claude/settings.json) (permissions, a gofmt hook after edits and a
 pre-commit secret scan in [.claude/hooks](.claude/hooks)). Every meaningful change was reviewed by
 Claude and Codex independently before pushing; see the decision log.
+
+## Trust model
+
+Mentor is a local, single-user tool: there is no login. It listens on `127.0.0.1` by default so
+only this machine can reach it, caps request bodies at 64 KiB, and refuses state-changing requests
+whose `Origin` is another site, so a web page you visit cannot post to it. Put authentication in
+front of it before exposing it on a network.

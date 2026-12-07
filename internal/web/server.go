@@ -9,9 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -87,7 +89,7 @@ func (s *Server) Handler() http.Handler {
 	static, _ := fs.Sub(assets, "static") // the embed pattern guarantees the directory
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
 
-	return s.recoverer(s.logRequests(mux))
+	return s.recoverer(s.logRequests(sameOrigin(limitBody(mux))))
 }
 
 // statusRecorder captures the response status for the access log.
@@ -100,6 +102,9 @@ func (r *statusRecorder) WriteHeader(code int) {
 	r.status = code
 	r.ResponseWriter.WriteHeader(code)
 }
+
+// Unwrap lets http.ResponseController reach the underlying writer.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -132,6 +137,8 @@ func (s *Server) statusOf(r *http.Request, err error) (int, string) {
 	switch {
 	case errors.Is(err, profile.ErrNotFound):
 		return http.StatusNotFound, err.Error()
+	case errors.Is(err, errTooLarge):
+		return http.StatusRequestEntityTooLarge, err.Error()
 	case errors.Is(err, profile.ErrInvalid), errors.Is(err, errBadRequest):
 		return http.StatusBadRequest, err.Error()
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
@@ -147,17 +154,64 @@ var errBadRequest = errors.New("bad request")
 // maxBody bounds request bodies; Mentor's payloads are tiny.
 const maxBody = 64 << 10
 
-// decode reads one JSON object from the body, rejecting unknown fields and trailing data.
-func decode(w http.ResponseWriter, r *http.Request, v any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+// errTooLarge marks a body over maxBody.
+var errTooLarge = errors.New("request body too large")
+
+// decode reads exactly one JSON value from the body, rejecting unknown fields, trailing data and
+// bodies over maxBody (the limit itself is applied by limitBody for every request).
+func decode(r *http.Request, v any) error {
+	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
-		return fmt.Errorf("%w: invalid JSON body: %v", errBadRequest, err)
+		return bodyError(err)
 	}
-	if dec.More() {
-		return fmt.Errorf("%w: body must be a single JSON object", errBadRequest)
+	// A second Decode must hit EOF: More() would accept a stray "]" or "}" and hide read errors.
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		if err == nil || !isTooLarge(err) {
+			return fmt.Errorf("%w: body must be a single JSON value", errBadRequest)
+		}
+		return bodyError(err)
 	}
 	return nil
+}
+
+func bodyError(err error) error {
+	if isTooLarge(err) {
+		return fmt.Errorf("%w: limit is %d bytes", errTooLarge, maxBody)
+	}
+	return fmt.Errorf("%w: invalid JSON body: %v", errBadRequest, err)
+}
+
+func isTooLarge(err error) bool {
+	var tooLarge *http.MaxBytesError
+	return errors.As(err, &tooLarge)
+}
+
+// limitBody caps every request body, so neither JSON decoding nor form parsing (including
+// multipart, which the UI never sends) can read more than maxBody.
+func limitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// sameOrigin rejects state-changing requests that a browser sent from another site. Mentor has no
+// login (it is a local, single-user tool), so this stops a malicious page from posting to it.
+// Requests without an Origin header (curl, tests) are allowed.
+func sameOrigin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			if origin := r.Header.Get("Origin"); origin != "" {
+				u, err := url.Parse(origin)
+				if err != nil || u.Host != r.Host {
+					http.Error(w, "cross-origin request refused", http.StatusForbidden)
+					return
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

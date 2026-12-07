@@ -239,3 +239,87 @@ func TestUIFlow(t *testing.T) {
 		t.Error("invalid goal should come back as a flash message")
 	}
 }
+
+func TestRequestBoundaries(t *testing.T) {
+	ts := newServer(t, mentoradv.Offline{})
+	var u userResp
+	call(t, ts, "POST", "/api/users", `{"name":"Ada"}`, &u)
+	base := "/api/users/" + u.ID
+	call(t, ts, "PUT", base+"/skills", `[{"skill_id":91,"level":"expert","years":10}]`, nil)
+
+	send := func(method, path, contentType, origin, body string) int {
+		t.Helper()
+		req, _ := http.NewRequest(method, ts.URL+path, strings.NewReader(body))
+		if contentType != "" {
+			req.Header.Set("Content-Type", contentType)
+		}
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	tests := []struct {
+		name, method, path, ctype, origin, body string
+		want                                    int
+	}{
+		{"stray closing bracket", "PUT", base + "/skills", "", "", `[]]`, http.StatusBadRequest},
+		{"second value", "PUT", base + "/skills", "", "", `[] []`, http.StatusBadRequest},
+		{"oversized trailing whitespace", "PUT", base + "/skills", "", "", `[]` + strings.Repeat(" ", 70<<10), http.StatusRequestEntityTooLarge},
+		{"oversized body", "POST", "/api/users", "", "", `{"name":"` + strings.Repeat("a", 70<<10) + `"}`, http.StatusRequestEntityTooLarge},
+		{"cross-origin form post", "POST", "/users", "application/x-www-form-urlencoded", "https://evil.example", "name=Eve", http.StatusForbidden},
+		{"same-origin form post", "POST", "/users", "application/x-www-form-urlencoded", ts.URL, "name=Eve", http.StatusOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := send(tt.method, tt.path, tt.ctype, tt.origin, tt.body); got != tt.want {
+				t.Errorf("status = %d, want %d", got, tt.want)
+			}
+		})
+	}
+
+	// None of the rejected bodies may have replaced the skills.
+	var raw map[string]any
+	call(t, ts, "GET", base, "", &raw)
+	if skills, _ := raw["skills"].([]any); len(skills) != 1 {
+		t.Errorf("skills changed by a rejected request: %v", raw["skills"])
+	}
+}
+
+func TestUIRejectsBadFormValues(t *testing.T) {
+	ts := newServer(t, mentoradv.Offline{})
+	client := ts.Client()
+	resp, err := client.PostForm(ts.URL+"/users", url.Values{"name": {"Grace"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	userURL := resp.Request.URL.String()
+
+	tests := []struct {
+		name, path string
+		form       url.Values
+		want       string
+	}{
+		{"NaN years", "/skills", url.Values{"skill_id": {"91"}, "level": {"expert"}, "years": {"NaN"}}, "out of range"},
+		{"malformed goal skill id", "/goal", url.Values{"kind": {"stack"}, "skill_id": {"52", "garbage"}}, "not a positive integer"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resp, err := client.PostForm(userURL+tt.path, tt.form)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			b, _ := io.ReadAll(resp.Body)
+			if resp.StatusCode != http.StatusOK || !strings.Contains(string(b), tt.want) {
+				t.Errorf("status %d, page lacks %q", resp.StatusCode, tt.want)
+			}
+		})
+	}
+}

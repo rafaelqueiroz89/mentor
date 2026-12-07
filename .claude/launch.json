@@ -4,7 +4,7 @@
     {
       "name": "mentor",
       "runtimeExecutable": "go",
-      "runtimeArgs": ["run", "./cmd/mentor", "-addr", ":8080"],
+      "runtimeArgs": ["run", "./cmd/mentor", "-addr", "127.0.0.1:8080"],
       "port": 8080
     }
   ]

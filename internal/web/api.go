@@ -73,7 +73,7 @@ func (s *Server) apiCreateUser(w http.ResponseWriter, r *http.Request) (int, any
 	var in struct {
 		Name string `json:"name"`
 	}
-	if err := decode(w, r, &in); err != nil {
+	if err := decode(r, &in); err != nil {
 		return 0, nil, err
 	}
 	u, err := s.svc.CreateUser(r.Context(), in.Name)
@@ -94,7 +94,7 @@ func (s *Server) apiUser(_ http.ResponseWriter, r *http.Request) (int, any, erro
 
 func (s *Server) apiSetSkills(w http.ResponseWriter, r *http.Request) (int, any, error) {
 	var in []profile.UserSkill
-	if err := decode(w, r, &in); err != nil {
+	if err := decode(r, &in); err != nil {
 		return 0, nil, err
 	}
 	u, err := s.svc.SetSkills(r.Context(), r.PathValue("id"), in)
@@ -106,7 +106,7 @@ func (s *Server) apiSetSkills(w http.ResponseWriter, r *http.Request) (int, any,
 
 func (s *Server) apiSetGoal(w http.ResponseWriter, r *http.Request) (int, any, error) {
 	var in profile.Goal
-	if err := decode(w, r, &in); err != nil {
+	if err := decode(r, &in); err != nil {
 		return 0, nil, err
 	}
 	u, err := s.svc.SetGoal(r.Context(), r.PathValue("id"), in)
@@ -131,7 +131,7 @@ func (s *Server) apiAddGap(w http.ResponseWriter, r *http.Request) (int, any, er
 	var in struct {
 		SkillID int `json:"skill_id"`
 	}
-	if err := decode(w, r, &in); err != nil {
+	if err := decode(r, &in); err != nil {
 		return 0, nil, err
 	}
 	u, err := s.svc.AddGap(r.Context(), r.PathValue("id"), in.SkillID)
@@ -200,7 +200,7 @@ func (s *Server) apiAsk(w http.ResponseWriter, r *http.Request) (int, any, error
 	var in struct {
 		Question string `json:"question"`
 	}
-	if err := decode(w, r, &in); err != nil {
+	if err := decode(r, &in); err != nil {
 		return 0, nil, err
 	}
 	ans, err := s.svc.Ask(r.Context(), r.PathValue("id"), in.Question)

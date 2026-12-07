@@ -3,6 +3,7 @@ package profile_test
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/rafaelqueiroz89/mentor/internal/profile"
@@ -61,6 +62,8 @@ func TestUserSkillValidate(t *testing.T) {
 		{"no skill", profile.UserSkill{Level: profile.Beginner}, true},
 		{"no level", profile.UserSkill{SkillID: 1}, true},
 		{"negative years", profile.UserSkill{SkillID: 1, Level: profile.Expert, Years: -1}, true},
+		{"NaN years", profile.UserSkill{SkillID: 1, Level: profile.Expert, Years: math.NaN()}, true},
+		{"infinite years", profile.UserSkill{SkillID: 1, Level: profile.Expert, Years: math.Inf(1)}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

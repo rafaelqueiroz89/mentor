@@ -85,7 +85,7 @@ func (s UserSkill) Validate() error {
 	if !s.Level.Valid() {
 		return fmt.Errorf("skill %d: level is required: %w", s.SkillID, ErrInvalid)
 	}
-	if s.Years < 0 || s.Years > 60 {
+	if !(s.Years >= 0 && s.Years <= 60) { // written this way round so NaN fails too
 		return fmt.Errorf("skill %d: years %.1f out of range 0-60: %w", s.SkillID, s.Years, ErrInvalid)
 	}
 	return nil
