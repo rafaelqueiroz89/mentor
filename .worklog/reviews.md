@@ -28,3 +28,43 @@ What it asked for, and what was done (`a517327`, `c105e5c`, `99279e7`):
 | S5 | Accessibility and narrow screens | labels, `aria-pressed`, `<progress>`, alerts, skip link, focus styles, dark mode, 375px checked |
 | S6 | Test the remaining edges | Ask fallback table, SDK retry tests, concurrent use test, shutdown test without sleeps, CI with `-race` |
 | S7 | Auditable process evidence | this file and the decision log |
+
+## Round 2 (after `8ec17bc`): 8.5/10
+
+| Dimension | Score |
+|---|---:|
+| Repository structure and package boundaries | 9 |
+| Idiomatic Go and design patterns | 8.5 |
+| HTTP layer | 8.5 |
+| LLM integration and failure handling | 9 |
+| Front-end | 8 |
+| Tests | 8.5 |
+| Documentation and process | 8.5 |
+
+It found three regressions from round 1 and asked for six changes. D8 was logged first (`7aa96cf`),
+then `2c012e6` did:
+
+| ID | Request | Done |
+|---|---|---|
+| S1 | Refuse non-form bodies on form routes | 415 before any handler runs; tests assert no state change and no Mentor call |
+| S2 | Restore must keep gap provenance | remove un-adds manual gaps; restore only clears the removal; goal-change test |
+| S3 | Consistent empty paths | planner reports removals that matter; no `<progress max=0>` or Tailor on an empty path |
+| S4 | Live evidence | live test uses the app's 20s deadline; still needs a personal key |
+| S5 | Audit trail | the raw reviews below |
+| S6 | Configured loopback host | `127.0.0.2` etc. accepted, foreign hosts still refused |
+
+Driving the UI in a browser after these changes found one more bug no test had caught:
+`Referrer-Policy: no-referrer` makes Chrome send `Origin: null` on same-origin form posts, so every
+UI form returned 403. Fixed in `2c012e6` (`same-origin`).
+
+## Raw reviews
+
+The files in [reviews/](reviews/) are the reviewers' own words, with local paths removed. Line
+numbers point at the code as it was then.
+
+| File | What |
+|---|---|
+| `1-core-*.md` | Review of the core packages (Claude, Codex, consensus); fixes in `5085f74` |
+| `2-http-*.md` | Review of the HTTP layer and main; fixes in `5e803d6` |
+| `3-rating-prompt.md` | The rating prompt used for every round |
+| `3-rating-round1.md`, `4-rating-round2.md` | Codex's ratings, rounds 1 and 2 |
