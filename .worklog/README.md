@@ -45,6 +45,28 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   handful of documents with no queries. The pure-Go SQLite driver is a large dependency tree for
   no gain here. Trade-off: whole-file rewrites and one process only, fine at this scale; the
   interface keeps a SQLite swap local to one package.
-- **Agent's role:** the agent proposed both options; I picked JSON for the demo value.
+- **Agent's role:** the agent weighed both in its plan and recommended JSON; I approved the plan.
+- **Commits:**
+- **Looking back:**
+
+### D3. Deterministic gaps and estimates from the graph alone
+
+- **When:** day 1
+- **Area:** domain logic
+- **Context:** the path must work with no LLM at all (it is the fallback), and the graph only has
+  `parent_id`, no prerequisites or effort data.
+- **Options considered:** let the LLM decide gaps and hours; a hand-written prerequisite table;
+  derive everything from `parent_id` with a few explicit rules.
+- **Choice:** goal skills plus their ancestors (root first) are the requirements. A skill is known
+  at intermediate or above; a prerequisite also counts as known when the user knows a descendant
+  (TypeScript covers JavaScript). Hours: 40h for a root, 24h for a child, then the single best
+  transfer discount (known sibling x0.6 or x0.5 with 3+ years, known parent x0.75, known child
+  x0.5) and x0.5 for a skill already started. Every step carries a sentence explaining its hours.
+  Recompute keeps done steps that are still on the path and records added/removed/kept.
+- **Why:** explainable and testable rules beat clever ones for a fallback. One discount at a time
+  keeps the "why" readable. Trade-off: the graph cannot see cross-language transfer (C# to Go),
+  which is exactly the gap the LLM fills (D5).
+- **Agent's role:** the agent drafted the rules and the per-step explanation text so the
+  demo can show why an estimate is low; I approved them as part of the plan.
 - **Commits:**
 - **Looking back:**
