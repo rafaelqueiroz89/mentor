@@ -11,7 +11,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 | Interface (API, CLI, UI, other) | REST API + server-rendered web UI (`html/template`) |
 | Coding agent(s) and model(s) | Claude Code (Claude Opus 5.5); Codex as independent reviewer via `/myskills-review` |
 | LLM used in the agent feature | Claude API, `claude-opus-5-5`, via the official Go SDK |
-| Extensions built, if any | REST API alongside the UI; on-demand fault injection (`MENTOR_FAULT`) to show each LLM failure mode; Origin check and loopback default; pre-commit secret-scan hook with its own test |
+| Extensions built, if any | REST API alongside the UI; on-demand fault injection (`MENTOR_FAULT`) to show each LLM failure mode; Origin check and loopback default; pre-commit secret-scan hook with its own test; strict CSP and Host allow-list; accessible, dark-mode, mobile-friendly UI; CI with the race detector; opt-in live Claude test |
 
 ## Decisions
 
@@ -132,13 +132,38 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Commits:** `4636930`, `e402a7b`
 - **Looking back:** Same choice. With more time: HTMX-style partial updates instead of full reloads.
 
+### D7. Treat the browser as hostile and the UI as part of the product
+
+- **When:** day 1, after a Codex rating of the whole repo (8/10)
+- **Area:** HTTP layer, front-end, package boundaries
+- **Context:** the first build passed review, but a strict rating found forms that still changed
+  state when their body was malformed, no security headers, an Origin check that ignored the
+  scheme, inputs without labels, and web handlers reaching through `app` into the planner.
+- **Options considered:** leave it (a local demo tool); add a CSRF token and a JS front-end;
+  harden the stdlib server and the templates in place.
+- **Choice:** harden in place. `web` declares the `Service` interface it consumes; middleware is
+  chained explicitly (recover, log, security headers with a CSP that allows no inline code, Host
+  allow-list on loopback against DNS rebinding, `Sec-Fetch-Site` and full-origin check, body
+  limit). Every UI form goes through one adapter that parses the body before the handler runs.
+  Templates gained labels, `aria-pressed` toggles, `<progress>`, shared partials and no inline
+  script; CSS gained dark mode, focus styles and a 375px layout. A saved answer is marked stale
+  after any change. CI runs `go test -race`.
+- **Why:** each item is small in code and closes a real hole or a real usability gap; no new
+  dependency. Trade-off: a custom hostname or a TLS proxy needs the Host list adjusted.
+- **Agent's role:** Codex rated the repo and listed what kept it from 9/10; Claude implemented
+  the changes, checked the UI at 375px in dark mode, and Codex re-rated the result.
+- **Commits:** `a517327`, `c105e5c`, `99279e7`
+- **Looking back:** Should have started with the CSP: it forced the cleaner template structure.
+
 ## Anything else
 
 - Every meaningful change was reviewed by Claude and Codex independently, then reconciled in a
   consensus round (`/myskills-review`). The two rounds raised 23 items; 22 were fixed in `5085f74`
-  and `5e803d6`, one (a listing of the public CSS folder) was left as is; the notable ones were a hook that echoed the secret it blocked, explicit goal
+  and `5e803d6`, the last (a listing of the static folder) in `a517327`; the notable ones were a hook that echoed the secret it blocked, explicit goal
   skills lost when also a prerequisite, and stale LLM answers saved after the path changed.
 - Limits: one process and one JSON file; no login (local tool, loopback only); hour estimates
   are coarse by design and the LLM refines them.
-- The Claude integration is tested against a fake Messages API in CI-style tests; the live
-  call needs an `ANTHROPIC_API_KEY` in the environment.
+- The Claude integration is tested against a fake Messages API (including retries); the live
+  test `MENTOR_LIVE=1 go test -run Live -v ./internal/mentor/` needs an `ANTHROPIC_API_KEY`.
+- A third pass asked Codex to rate the whole repo out of 10 and list what would raise it; D7 is
+  the result. Ratings are in [reviews.md](reviews.md).

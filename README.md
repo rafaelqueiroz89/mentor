@@ -1,5 +1,7 @@
 # Mentor
 
+[![ci](https://github.com/rafaelqueiroz89/mentor/actions/workflows/ci.yml/badge.svg)](https://github.com/rafaelqueiroz89/mentor/actions/workflows/ci.yml)
+
 Learning paths for developers moving into a new stack. Built in **Go** (standard library
 net/http routing, Go 1.27) for the Proxify "Go beyond your stack" hackathon. The brief is in
 [CHALLENGE.md](CHALLENGE.md); the decisions behind the build are in [.worklog/README.md](.worklog/README.md).
@@ -84,20 +86,33 @@ curl -s -X POST localhost:8080/api/users/$ID/ask -d '{"question":"What can I ski
 
 Goals: `{"kind":"role","target":"<key>"}` (keys from `GET /api/roles`),
 `{"kind":"stack","skill_ids":[52]}` or `{"kind":"project","target":"CLI tool","skill_ids":[52,377]}`.
-Skill ids come from `GET /api/skills`. Errors are JSON `{"error":"..."}` with status 400 or 404.
+Skill ids come from `GET /api/skills`. Errors are JSON `{"error":"..."}` with status 400, 404 or 413.
 
 ## Tests
 
 ```powershell
 go vet ./...
 go test ./...
+go test -race ./...                       # needs cgo; CI runs it on every push
 bash .claude/hooks/secret-scan_test.sh   # the pre-commit secret hook never echoes secrets
 ```
 
 Table-driven tests cover the graph, gap rules, estimates, recompute, the JSON store (including
 rollback on a failed write), Mentor's validation, a fake Claude server (success, invalid JSON,
-wrong order, refusal, truncation, HTTP error, timeout), every fallback reason through the app
-layer, races between Mentor calls and edits, and the HTTP API and UI through `httptest`.
+wrong order, refusal, truncation, HTTP error, timeout, one retry), every fallback reason for both
+Tailor and Ask, edits racing Mentor calls, concurrent use without lost updates, graceful shutdown
+with a Mentor call in flight, and the HTTP API, UI and browser protections through `httptest`.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs gofmt, vet, the race detector and
+the hook test.
+
+A live test calls the real API (it costs a few cents and is skipped by default):
+
+```powershell
+$env:MENTOR_LIVE = "1"; go test -run Live -v ./internal/mentor/
+```
+
+It tailors the same path for a senior C# developer and a beginner and logs both, so you can see
+the personalisation.
 
 ## How it is built
 
@@ -110,8 +125,13 @@ internal/plan         gap analysis, path order, estimates, recompute (pure funct
 internal/store        JSON file store: mutex, temp file + rename
 internal/mentor       Advisor interface, Claude client (official Go SDK), validation, fault injection
 internal/app          use cases; calls Mentor with a deadline and falls back
-internal/web          REST API + html/template UI on net/http method/path routing
+internal/web          REST API + html/template UI; declares the Service interface it consumes
+.github/workflows     CI: gofmt, vet, go test -race
 ```
+
+The UI is plain HTML forms (POST, redirect, GET) and works without JavaScript; one small script
+only shows "Mentor is thinking..." during a call. Every control has a label, step toggles expose
+`aria-pressed`, progress is a `<progress>` element, and the CSS supports dark mode and phones.
 
 Only one dependency outside the standard library: `github.com/anthropics/anthropic-sdk-go`.
 Logs go to stderr through `log/slog`. API keys are never logged or stored.
@@ -126,6 +146,8 @@ Claude and Codex independently before pushing; see the decision log.
 ## Trust model
 
 Mentor is a local, single-user tool: there is no login. It listens on `127.0.0.1` by default so
-only this machine can reach it, caps request bodies at 64 KiB, and refuses state-changing requests
-whose `Origin` is another site, so a web page you visit cannot post to it. Put authentication in
-front of it before exposing it on a network.
+only this machine can reach it, and then answers only `localhost`, `127.0.0.1` and `::1` as Host
+(DNS rebinding). It refuses state-changing requests from another site (`Sec-Fetch-Site` and the
+full `Origin`), caps request bodies at 64 KiB, and sends a Content-Security-Policy that allows no
+inline script, plus `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. Put
+authentication in front of it before exposing it on a network.
