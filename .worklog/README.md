@@ -70,3 +70,42 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   demo can show why an estimate is low; I approved them as part of the plan.
 - **Commits:**
 - **Looking back:**
+
+### D4. Official Anthropic Go SDK instead of hand-rolled HTTP
+
+- **When:** day 1
+- **Area:** agent feature, dependencies
+- **Context:** Mentor calls the Claude Messages API. D1 keeps dependencies minimal.
+- **Options considered:** raw `net/http` against `/v1/messages`; the official `anthropic-sdk-go`.
+- **Choice:** the official SDK (`claude-opus-5-5`, structured JSON output, low effort, one retry).
+- **Why:** typed errors (`*anthropic.Error` with status and request id), retries with backoff and
+  a maintained request shape. Trade-off: it is the one non-stdlib dependency and pulls in a few
+  transitive modules. The SDK never leaks past `internal/mentor`: callers see only sentinel
+  errors, so swapping it for raw HTTP later touches one file.
+- **Agent's role:** the agent recommended the SDK and offered raw HTTP as the alternative; I
+  approved the SDK.
+- **Commits:**
+- **Looking back:**
+
+### D5. The LLM may only reorder and annotate; everything else falls back
+
+- **When:** day 1
+- **Area:** agent feature, failure handling
+- **Context:** judges score the agent feature, including when the LLM call fails. The LLM must
+  add value (cross-language transfer the graph cannot see) without ever breaking the path.
+- **Options considered:** let the LLM generate the path from scratch; let it edit the
+  deterministic path freely; constrain it to reorder, re-estimate and annotate the given steps.
+- **Choice:** constrained tailoring. The model gets the deterministic path with each step's
+  prerequisites and must return exactly the same skills. `mentor.Validate` rejects invented,
+  missing or duplicate skills, a skill placed before its prerequisite, hours outside 1-200 and
+  overlong text. Every failure maps to one `Reason` (disabled, timeout, canceled, api, invalid),
+  and the caller keeps the deterministic path and shows a notice naming the reason. SDK errors
+  are logged with status and request id, never shown raw. `MENTOR_FAULT=timeout|error|invalid`
+  injects each failure on demand for the demo and tests.
+- **Why:** the deterministic path is always correct by construction; the LLM can only make it
+  more personal. A validated, narrow contract makes "the LLM was wrong" a normal, testable case.
+- **Agent's role:** the agent proposed the contract and the fault injector; tests drive a fake
+  Messages API through success, invalid JSON, wrong order, refusal, truncation, HTTP error and
+  timeout.
+- **Commits:**
+- **Looking back:**
