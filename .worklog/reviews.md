@@ -67,4 +67,21 @@ numbers point at the code as it was then.
 | `1-core-*.md` | Review of the core packages (Claude, Codex, consensus); fixes in `5085f74` |
 | `2-http-*.md` | Review of the HTTP layer and main; fixes in `5e803d6` |
 | `3-rating-prompt.md` | The rating prompt used for every round |
-| `3-rating-round1.md`, `4-rating-round2.md` | Codex's ratings, rounds 1 and 2 |
+| `3-rating-round1.md`, `4-rating-round2.md`, `5-rating-round3.md` | Codex's ratings, rounds 1 to 3 |
+
+## Round 3 (after `6f809d9`): 9/10
+
+| Dimension | Score |
+|---|---:|
+| Repository structure and package boundaries | 9 |
+| Idiomatic Go and design patterns | 8.5 |
+| HTTP layer | 9 |
+| LLM integration and failure handling | 9 |
+| Front-end | 8.5 |
+| Tests | 8.5 |
+| Documentation and process | 9 |
+
+Codex found no production regression and confirmed every round-2 request done. It flagged that the
+live test gave Tailor and Ask one shared 20s deadline; each now gets its own, as in the app. Its
+remaining suggestions (keep form input after a validation error, more outcome assertions in the
+concurrency test) are listed as follow-ups. Full text: [reviews/5-rating-round3.md](reviews/5-rating-round3.md).
