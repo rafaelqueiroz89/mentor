@@ -1,80 +1,50 @@
 # Work log
 
-Record the decisions that shaped your solution, and why you made them. Pick real choices you had to weigh, not every small step. Judges and reviewers read this alongside your code, demo and agent files.
-
-Keep it short: a few lines per field is enough. Don't put your name or other personal details in this file.
-
-## Linking decisions to your git history
-
-Every decision must be traceable in your commits. Follow these three rules:
-
-1. **Give each decision an ID**: `D1`, `D2`, `D3`, and so on, in the order you make them.
-2. **Log it when you make it.** Add the entry to this file in the same commit as the first code that carries the decision out, or in an earlier commit. Don't write the log at the end.
-3. **Tag every commit that carries the decision out** with a trailer on the last line of the commit message:
-
-   ```
-   Add retry wrapper for outbound HTTP calls
-
-   Decision: D4
-   ```
-
-   A commit that carries out more than one decision gets one trailer line per decision.
-
-Don't squash, rebase or force-push your history, because that removes the link between this log and your code.
-
-Check your links before you submit:
-
-```
-git log --grep="Decision: D4" --oneline
-git log --oneline -- .worklog/README.md
-```
-
-The first command should list the commits for that decision. The second should show this file growing over the five days, not appearing in one commit at the end.
+Decisions that shaped Mentor and why. Each decision ID appears as a `Decision: Dn` trailer on the
+commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 
 ## About your build
 
 | | |
 |---|---|
-| Stack you built in | |
-| Interface (API, CLI, UI, other) | |
-| Coding agent(s) and model(s) | |
-| LLM used in the agent feature | |
+| Stack you built in | Go 1.27 (home stack: C# / .NET, distance: medium) |
+| Interface (API, CLI, UI, other) | REST API + server-rendered web UI (`html/template`) |
+| Coding agent(s) and model(s) | Claude Code (Claude Opus 5.5); Codex as independent reviewer via `/myskills-review` |
+| LLM used in the agent feature | Claude API, `claude-opus-5-5`, via the official Go SDK |
 | Extensions built, if any | |
 
 ## Decisions
 
-Copy the block below once per decision.
-
-### D1. Title of the decision
-
-- **When:** day 1, 2, 3, 4 or 5
-- **Area:** for example architecture, data, testing, tooling, interface, agent setup
-- **Context:** what problem or question you faced
-- **Options considered:** the alternatives you weighed, at least two
-- **Choice:** what you went with
-- **Why:** the reasons, including trade-offs you accepted
-- **Agent's role:** what you asked your coding agent to do here, and where you steered, corrected or overruled it
-- **Commits:** short hashes of the commits tagged `Decision: D1`, filled in as you go
-- **Looking back:** would you decide the same way? What would you change with more time?
-
----
-
-### Example
-
-*Delete this example before you submit.*
-
-### D1. Use one shared formatter config instead of editor defaults
+### D1. Stdlib-first Go with small internal packages
 
 - **When:** day 1
-- **Area:** tooling
-- **Context:** files written by the agent and by me were formatted differently, which made diffs noisy.
-- **Options considered:** rely on editor defaults; add a formatter with a config file in the repo.
-- **Choice:** a formatter with a config file, run before every commit.
-- **Why:** clean diffs make the agent's changes easier to review. Trade-off: one extra setup step.
-- **Agent's role:** I asked the agent to add the config and reformat the repo, then checked that only whitespace changed.
-- **Commits:** `a1b2c3d`, `e4f5a6b`
-- **Looking back:** same choice. I'd set it up before the first commit next time.
+- **Area:** architecture
+- **Context:** judges score how idiomatic the Go is; I come from ASP.NET where a framework and DI
+  container would be the default.
+- **Options considered:** a router/framework (chi, gin, echo) with layered "services"; stdlib
+  `net/http` with Go 1.22 method+path patterns and plain constructor wiring.
+- **Choice:** stdlib only (`net/http`, `html/template`, `log/slog`, `encoding/json`, `embed`),
+  one package per concern under `internal/`, pure logic (`skills`, `plan`) separate from I/O.
+- **Why:** 1.22 routing covers everything a router gave me; fewer dependencies to review; pure
+  packages make table-driven tests trivial. Trade-off: a bit more hand-written JSON plumbing.
+- **Agent's role:** I asked for a plan first and approved the package layout before any code.
+- **Commits:**
+- **Looking back:**
 
-## Anything else
+### D2. JSON file storage behind a small interface
 
-Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
+- **When:** day 1
+- **Area:** data
+- **Context:** profiles, goals and paths must persist across restarts; single user per profile,
+  low write volume, demo on one machine.
+- **Options considered:** SQLite via a pure-Go driver (modernc.org/sqlite); in-memory only; one
+  JSON file with atomic writes.
+- **Choice:** one JSON file (`data/mentor.json`), guarded by a mutex, written to a temp file and
+  renamed. The app layer depends on a `Store` interface it defines itself.
+- **Why:** zero dependencies, the file is readable on screen during the demo, and the data is a
+  handful of documents with no queries. The pure-Go SQLite driver is a large dependency tree for
+  no gain here. Trade-off: whole-file rewrites and one process only, fine at this scale; the
+  interface keeps a SQLite swap local to one package.
+- **Agent's role:** the agent proposed both options; I picked JSON for the demo value.
+- **Commits:**
+- **Looking back:**
