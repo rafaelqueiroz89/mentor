@@ -11,7 +11,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 | Interface (API, CLI, UI, other) | REST API + server-rendered web UI (`html/template`) |
 | Coding agent(s) and model(s) | Claude Code (Claude Opus 5.5); Codex as independent reviewer via `/myskills-review` |
 | LLM used in the agent feature | Claude API, `claude-opus-5-5`, via the official Go SDK |
-| Extensions built, if any | |
+| Extensions built, if any | REST API alongside the UI; on-demand fault injection (`MENTOR_FAULT`) to show each LLM failure mode; Origin check and loopback default; pre-commit secret-scan hook with its own test |
 
 ## Decisions
 
@@ -29,7 +29,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   packages make table-driven tests trivial. Trade-off: a bit more hand-written JSON plumbing.
 - **Agent's role:** I asked for a plan first and approved the package layout before any code.
 - **Commits:** `6e14f14`, `d1ae410`
-- **Looking back:**
+- **Looking back:** Same choice. The 1.22 patterns covered every route; the only hand-written plumbing is a ~40-line JSON helper.
 
 ### D2. JSON file storage behind a small interface
 
@@ -47,7 +47,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   interface keeps a SQLite swap local to one package.
 - **Agent's role:** the agent weighed both in its plan and recommended JSON; I approved the plan.
 - **Commits:** `6e14f14`, `de80573`
-- **Looking back:**
+- **Looking back:** Same choice for a demo. With real users I would move to SQLite behind the same interface.
 
 ### D3. Deterministic gaps and estimates from the graph alone
 
@@ -69,7 +69,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Agent's role:** the agent drafted the rules and the per-step explanation text so the
   demo can show why an estimate is low; I approved them as part of the plan.
 - **Commits:** `0351cb4`
-- **Looking back:**
+- **Looking back:** Same choice. With more time: per-skill base hours instead of two flat values.
 
 ### D4. Official Anthropic Go SDK instead of hand-rolled HTTP
 
@@ -85,7 +85,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Agent's role:** the agent recommended the SDK and offered raw HTTP as the alternative; I
   approved the SDK.
 - **Commits:** `5f613b1`
-- **Looking back:**
+- **Looking back:** Same choice. Keeping the SDK inside one file made the fake-server tests easy.
 
 ### D5. The LLM may only reorder and annotate; everything else falls back
 
@@ -108,7 +108,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   Messages API through success, invalid JSON, wrong order, refusal, truncation, HTTP error and
   timeout.
 - **Commits:** `5f613b1`, `1cc4c4f`
-- **Looking back:**
+- **Looking back:** Same choice. The validator caught a real class of bug in review (order and missing steps); a next step would be letting Mentor propose extra skills as suggestions the user accepts.
 
 ### D6. One server-rendered page per user, forms only, API alongside
 
@@ -130,4 +130,15 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Agent's role:** the agent built both layers on the same `app.Service` and drove the UI in a
   browser to check the fallback banner before committing.
 - **Commits:** `4636930`, `e402a7b`
-- **Looking back:**
+- **Looking back:** Same choice. With more time: HTMX-style partial updates instead of full reloads.
+
+## Anything else
+
+- Every meaningful change was reviewed by Claude and Codex independently, then reconciled in a
+  consensus round (`/myskills-review`). The two rounds found 20 issues, all fixed in `5085f74`
+  and `5e803d6`; the notable ones were a hook that echoed the secret it blocked, explicit goal
+  skills lost when also a prerequisite, and stale LLM answers saved after the path changed.
+- Limits: one process and one JSON file; no login (local tool, loopback only); hour estimates
+  are coarse by design and the LLM refines them.
+- The Claude integration is tested against a fake Messages API in CI-style tests; the live
+  call needs an `ANTHROPIC_API_KEY` in the environment.
