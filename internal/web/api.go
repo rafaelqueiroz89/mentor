@@ -29,6 +29,7 @@ type userView struct {
 	profile.User
 	GoalTitle string       `json:"goal_title"`
 	Gaps      []plan.Gap   `json:"gaps"`
+	Excluded  []int        `json:"excluded_gaps"` // removed goal requirements that RestoreGap brings back
 	Progress  app.Progress `json:"progress"`
 }
 
@@ -37,7 +38,11 @@ func (s *Server) view(u profile.User) userView {
 	if gaps == nil {
 		gaps = []plan.Gap{}
 	}
-	return userView{User: u, GoalTitle: s.svc.GoalTitle(u.Goal), Gaps: gaps, Progress: app.ProgressOf(u)}
+	excluded := s.svc.Excluded(u)
+	if excluded == nil {
+		excluded = []int{}
+	}
+	return userView{User: u, GoalTitle: s.svc.GoalTitle(u.Goal), Gaps: gaps, Excluded: excluded, Progress: app.ProgressOf(u)}
 }
 
 func (s *Server) apiSkills(http.ResponseWriter, *http.Request) (int, any, error) {
@@ -138,6 +143,18 @@ func (s *Server) apiRemoveGap(_ http.ResponseWriter, r *http.Request) (int, any,
 		return 0, nil, err
 	}
 	u, err := s.svc.RemoveGap(r.Context(), r.PathValue("id"), skillID)
+	if err != nil {
+		return 0, nil, err
+	}
+	return http.StatusOK, s.view(u), nil
+}
+
+func (s *Server) apiRestoreGap(_ http.ResponseWriter, r *http.Request) (int, any, error) {
+	skillID, err := skillIDParam(r)
+	if err != nil {
+		return 0, nil, err
+	}
+	u, err := s.svc.RestoreGap(r.Context(), r.PathValue("id"), skillID)
 	if err != nil {
 		return 0, nil, err
 	}

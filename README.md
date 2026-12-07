@@ -17,7 +17,7 @@ down or wrong, Mentor keeps working on the deterministic path and says why.
 | Capability | Where |
 |---|---|
 | Skill profile: skills, level, years, goal | UI section 1; `PUT /api/users/{id}/skills`, `PUT /api/users/{id}/goal` |
-| Gap analysis from `skills.json` (`parent_id`), add/remove skills | UI section 2; `GET/POST /api/users/{id}/gaps`, `DELETE /api/users/{id}/gaps/{skillID}` |
+| Gap analysis from `skills.json` (`parent_id`), add/remove skills | UI section 2; `GET/POST /api/users/{id}/gaps`, `DELETE /api/users/{id}/gaps/{skillID}`, `POST .../gaps/{skillID}/restore` |
 | Learning path with time estimates and the reason for each | UI section 3; `GET /api/users/{id}/path` |
 | Progress: mark done, what's next, recompute on change | step checkboxes, "Path recomputed because..." line; `PUT/DELETE .../path/steps/{skillID}/done`, `GET .../next` |
 | Agent feature: Mentor (Claude) tailors the path and answers questions | "Tailor with Mentor", "Ask Mentor"; `POST .../path/tailor`, `POST .../ask` |
@@ -86,7 +86,8 @@ curl -s -X POST localhost:8080/api/users/$ID/ask -d '{"question":"What can I ski
 
 Goals: `{"kind":"role","target":"<key>"}` (keys from `GET /api/roles`),
 `{"kind":"stack","skill_ids":[52]}` or `{"kind":"project","target":"CLI tool","skill_ids":[52,377]}`.
-Skill ids come from `GET /api/skills`. Errors are JSON `{"error":"..."}` with status 400, 404 or 413.
+Skill ids come from `GET /api/skills`. Errors are JSON `{"error":"..."}` with status 400, 404 or 413. Removing a gap the goal requires
+records it in `excluded_gaps`; restoring brings it back as a goal requirement, not a manual one.
 
 ## Tests
 
@@ -149,5 +150,5 @@ Mentor is a local, single-user tool: there is no login. It listens on `127.0.0.1
 only this machine can reach it, and then answers only `localhost`, `127.0.0.1` and `::1` as Host
 (DNS rebinding). It refuses state-changing requests from another site (`Sec-Fetch-Site` and the
 full `Origin`), caps request bodies at 64 KiB, and sends a Content-Security-Policy that allows no
-inline script, plus `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. Put
+inline script, plus `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: same-origin`. Put
 authentication in front of it before exposing it on a network.

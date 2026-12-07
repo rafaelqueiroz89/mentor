@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -60,6 +61,26 @@ func TestAdvisorMode(t *testing.T) {
 	for _, tt := range tests {
 		if _, got := advisor(tt.cfg, nil); got != tt.want {
 			t.Errorf("advisor(%+v) mode = %q, want %q", tt.cfg, got, tt.want)
+		}
+	}
+}
+
+func TestAllowedHosts(t *testing.T) {
+	tests := []struct {
+		addr string
+		want []string
+	}{
+		{"127.0.0.1:8080", []string{"localhost", "127.0.0.1", "::1"}},
+		{"127.0.0.2:8080", []string{"localhost", "127.0.0.1", "::1", "127.0.0.2"}},
+		{"[::1]:8080", []string{"localhost", "127.0.0.1", "::1"}},
+		{"localhost:8080", []string{"localhost", "127.0.0.1", "::1"}},
+		{":8080", nil},
+		{"192.168.1.5:8080", nil},
+		{"not an address", nil},
+	}
+	for _, tt := range tests {
+		if got := allowedHosts(tt.addr); !slices.Equal(got, tt.want) {
+			t.Errorf("allowedHosts(%q) = %v, want %v", tt.addr, got, tt.want)
 		}
 	}
 }

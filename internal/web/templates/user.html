@@ -84,8 +84,7 @@
   {{end}}
   {{if .Removed}}
   <div class="muted small removed">Removed by you:
-    {{range .Removed}}<form method="post" action="/u/{{$id}}/gaps" class="inline">
-      <input type="hidden" name="skill_id" value="{{.ID}}">
+    {{range .Removed}}<form method="post" action="/u/{{$id}}/gaps/{{.ID}}/restore" class="inline">
       <button class="link" aria-label="Restore {{.Name}} to the gaps">{{.Name}} (restore)</button></form> {{end}}</div>
   {{end}}
   {{if .User.Goal.Kind}}
@@ -105,9 +104,9 @@
 <section class="card" id="path" aria-labelledby="path-h">
   <div class="row spread">
     <h2 id="path-h">3. Learning path <span class="muted small">v{{.Version}}, {{if eq .Source "mentor"}}tailored by Mentor{{else}}from the skill graph{{end}}</span></h2>
-    <form method="post" action="/u/{{$id}}/tailor" data-busy="Mentor is thinking...">
+    {{if $.Steps}}<form method="post" action="/u/{{$id}}/tailor" data-busy="Mentor is thinking...">
       <button class="primary">{{if eq .Source "mentor"}}Re-tailor with Mentor{{else}}Tailor with Mentor{{end}}</button>
-    </form>
+    </form>{{end}}
   </div>
 
   {{with .Mentor}}
@@ -125,13 +124,13 @@
     {{if .KeptDone}}<span class="kept">kept done: {{join .KeptDone}}</span>{{end}}</p>
   {{end}}{{end}}
 
+  {{if $.Steps}}
   {{$p := $.Progress}}
   <label for="progress" class="sr-only">Path progress</label>
   <progress id="progress" max="{{$p.Total}}" value="{{$p.Done}}">{{pct $p.Done $p.Total}}%</progress>
   <p class="muted">{{$p.Done}} of {{$p.Total}} steps done, about {{$p.HoursLeft}}h left.
     {{if $p.Complete}}<strong>Path complete.</strong>{{else if $p.Next}}Next: <strong>{{$p.Next.Name}}</strong>.{{end}}</p>
 
-  {{if $.Steps}}
   <ol class="steps">
     {{range $.Steps}}
     <li class="{{if .Done}}done{{end}}{{if .IsNext}} next{{end}}"{{if .IsNext}} aria-current="step"{{end}}>
@@ -147,7 +146,8 @@
     </li>
     {{end}}
   </ol>
-  {{else}}<p class="muted">Nothing to learn for this goal.</p>{{end}}
+  {{else if $.Removed}}<p class="muted">Your path is empty because you removed the remaining gaps. Restore one in Gap analysis to continue.</p>
+  {{else}}<p class="muted">Nothing to learn: you already have every skill this goal needs.</p>{{end}}
 </section>
 {{end}}
 

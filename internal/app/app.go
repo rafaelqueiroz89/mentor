@@ -249,12 +249,16 @@ func (s *Service) AddGap(ctx context.Context, id string, skillID int) (profile.U
 	})
 }
 
-// RemoveGap takes a skill off the gap list. It undoes a manual addition and also records the
-// removal, so the skill stays off even when the current goal also asks for it.
+// RemoveGap takes a skill off the gap list. A skill the user added by hand is simply un-added; a
+// skill the goal still requires is recorded in RemovedGaps, so RestoreGap can bring it back.
 func (s *Service) RemoveGap(ctx context.Context, id string, skillID int) (profile.User, error) {
 	return s.update(ctx, id, func(u *profile.User) (string, error) {
+		added := slices.Contains(u.AddedGaps, skillID)
+		if !added && !s.planner.IsGap(*u, skillID) {
+			return "", fmt.Errorf("%s is not on the gap list: %w", s.planner.Graph().Name(skillID), profile.ErrNotFound)
+		}
 		u.AddedGaps = slices.DeleteFunc(u.AddedGaps, func(x int) bool { return x == skillID })
-		if !slices.Contains(u.RemovedGaps, skillID) {
+		if s.planner.IsGap(*u, skillID) && !slices.Contains(u.RemovedGaps, skillID) {
 			u.RemovedGaps = append(u.RemovedGaps, skillID)
 		}
 		return "you removed " + s.planner.Graph().Name(skillID), nil
@@ -280,3 +284,18 @@ func (s *Service) SetStepDone(ctx context.Context, id string, skillID int, done 
 		return "", nil
 	})
 }
+
+// RestoreGap undoes RemoveGap for a goal requirement: the skill (and the prerequisites it pulls
+// in) come back with their original origin, without becoming a manual addition.
+func (s *Service) RestoreGap(ctx context.Context, id string, skillID int) (profile.User, error) {
+	return s.update(ctx, id, func(u *profile.User) (string, error) {
+		if !slices.Contains(u.RemovedGaps, skillID) {
+			return "", fmt.Errorf("%s was not removed: %w", s.planner.Graph().Name(skillID), profile.ErrNotFound)
+		}
+		u.RemovedGaps = slices.DeleteFunc(u.RemovedGaps, func(x int) bool { return x == skillID })
+		return "you restored " + s.planner.Graph().Name(skillID), nil
+	})
+}
+
+// Excluded lists the removed gaps that actually shorten the user's path.
+func (s *Service) Excluded(u profile.User) []int { return s.planner.Excluded(u) }

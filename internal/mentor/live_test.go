@@ -37,7 +37,8 @@ func TestLiveClaude(t *testing.T) {
 	}
 	for _, l := range learners {
 		t.Run(l.name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			// The same deadline the app gives one Mentor call by default (MENTOR_LLM_TIMEOUT=20s).
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			req := mentor.Request{UserName: "Test", Skills: l.skills, Goal: "Go backend with GraphQL", Steps: steps}
 

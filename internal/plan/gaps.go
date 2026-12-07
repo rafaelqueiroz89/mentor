@@ -112,3 +112,26 @@ func (p *Planner) Gaps(u profile.User) []Gap {
 	}
 	return out
 }
+
+// Excluded lists the user's removals that actually take something off the path: skills in
+// RemovedGaps that would be gaps if the user had not removed them. A removal the user no longer
+// needs (they have since learned the skill) is not listed.
+func (p *Planner) Excluded(u profile.User) []int {
+	if len(u.RemovedGaps) == 0 {
+		return nil
+	}
+	all := u
+	all.RemovedGaps = nil
+	var out []int
+	for _, g := range p.Gaps(all) {
+		if slices.Contains(u.RemovedGaps, g.SkillID) {
+			out = append(out, g.SkillID)
+		}
+	}
+	return out
+}
+
+// IsGap reports whether skillID is currently on the user's gap list.
+func (p *Planner) IsGap(u profile.User, skillID int) bool {
+	return slices.ContainsFunc(p.Gaps(u), func(g Gap) bool { return g.SkillID == skillID })
+}

@@ -499,3 +499,66 @@ func TestConcurrentUse(t *testing.T) {
 		t.Errorf("path damaged by concurrent use: %+v", got.Path)
 	}
 }
+
+// TestGapProvenance checks that remove and restore are exact inverses and never turn a goal
+// requirement into a manual addition that outlives the goal.
+func TestGapProvenance(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t, mentorpkg.Offline{})
+	u, _ := s.CreateUser(ctx, "Ada")
+	u, _ = s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{nextJS}})
+
+	u, err := s.RemoveGap(ctx, u.ID, nodeJS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(u.RemovedGaps, []int{nodeJS}) || len(u.AddedGaps) != 0 {
+		t.Fatalf("after remove: removed %v added %v", u.RemovedGaps, u.AddedGaps)
+	}
+	if got := s.Excluded(u); !slices.Equal(got, []int{nodeJS}) {
+		t.Errorf("Excluded = %v, want [Node.js]", got)
+	}
+	u, err = s.RestoreGap(ctx, u.ID, nodeJS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(u.RemovedGaps) != 0 || len(u.AddedGaps) != 0 || !slices.Equal(stepIDs(u.Path), []int{javaScript, nodeJS, nextJS}) {
+		t.Fatalf("after restore: removed %v added %v path %v", u.RemovedGaps, u.AddedGaps, stepIDs(u.Path))
+	}
+
+	// The restored skill belonged to the old goal only, so a new goal must not carry it.
+	u, _ = s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{golang}})
+	if got := stepIDs(u.Path); !slices.Equal(got, []int{golang}) {
+		t.Errorf("path for Go after restoring Node.js under Next.js = %v, want [Golang]", got)
+	}
+
+	// Removing a hand-added skill just un-adds it: nothing to restore afterwards.
+	u, _ = s.AddGap(ctx, u.ID, graphQL)
+	u, _ = s.RemoveGap(ctx, u.ID, graphQL)
+	if len(u.AddedGaps) != 0 || len(u.RemovedGaps) != 0 {
+		t.Errorf("after removing a manual gap: added %v removed %v", u.AddedGaps, u.RemovedGaps)
+	}
+
+	if _, err := s.RemoveGap(ctx, u.ID, reactJS); !errors.Is(err, profile.ErrNotFound) {
+		t.Errorf("removing a skill that is not a gap: err = %v, want ErrNotFound", err)
+	}
+	if _, err := s.RestoreGap(ctx, u.ID, golang); !errors.Is(err, profile.ErrNotFound) {
+		t.Errorf("restoring a skill that was not removed: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestExcludedIgnoresRemovalsSinceLearned(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t, mentorpkg.Offline{})
+	u, _ := s.CreateUser(ctx, "Ada")
+	u, _ = s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{golang}})
+	u, _ = s.RemoveGap(ctx, u.ID, golang)
+	u, _ = s.UpsertSkill(ctx, u.ID, profile.UserSkill{SkillID: golang, Level: profile.Advanced, Years: 2})
+	if got := s.Excluded(u); len(got) != 0 {
+		t.Errorf("Excluded = %v; Go is known now, so its removal no longer empties the path", got)
+	}
+	ans, _ := s.Ask(ctx, u.ID, "next?")
+	if !strings.Contains(ans.Text, "already have every skill") {
+		t.Errorf("answer = %q, want the 'already have every skill' message", ans.Text)
+	}
+}

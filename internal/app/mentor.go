@@ -182,8 +182,8 @@ func (s *Service) fallbackAnswer(u profile.User) string {
 	next, ok := u.Path.Next()
 	done, total, left := u.Path.Progress()
 	if !ok {
-		if total == 0 && len(u.RemovedGaps) > 0 {
-			return "Your path is empty because you removed " + s.names(u.RemovedGaps) + " from the gap list. Restore a skill or add a new one to keep going."
+		if excluded := s.planner.Excluded(u); total == 0 && len(excluded) > 0 {
+			return "Your path is empty because you removed " + s.names(excluded) + " from the gap list. Restore a skill or add a new one to keep going."
 		}
 		if total == 0 {
 			return "You already have every skill " + s.planner.GoalTitle(u.Goal) + " needs. Add a skill to the gap list to keep going."

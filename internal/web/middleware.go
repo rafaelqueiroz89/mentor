@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -73,7 +74,9 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("Content-Security-Policy", contentSecurityPolicy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
-		h.Set("Referrer-Policy", "no-referrer")
+		// same-origin, not no-referrer: with no-referrer browsers send "Origin: null" on our own form
+		// posts, which sameOrigin must refuse.
+		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		next.ServeHTTP(w, r)
 	})
@@ -110,33 +113,35 @@ func hostOnly(hostport string) string {
 // Browsers send Sec-Fetch-Site and Origin; requests with neither (curl, tests) are allowed.
 func sameOrigin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && !isSameOrigin(r) {
-			http.Error(w, "cross-origin request refused", http.StatusForbidden)
-			return
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			if why := crossOrigin(r); why != "" {
+				http.Error(w, "cross-origin request refused: "+why, http.StatusForbidden)
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
-func isSameOrigin(r *http.Request) bool {
-	switch r.Header.Get("Sec-Fetch-Site") {
+// crossOrigin says why a request came from another site, or returns "" when it did not.
+func crossOrigin(r *http.Request) string {
+	switch site := r.Header.Get("Sec-Fetch-Site"); site {
 	case "", "same-origin", "none": // none: the user typed the URL or used a bookmark
 	default:
-		return false
+		return "Sec-Fetch-Site is " + site
 	}
 	origin := r.Header.Get("Origin")
 	if origin == "" {
-		return true
-	}
-	u, err := url.Parse(origin)
-	if err != nil {
-		return false
+		return ""
 	}
 	scheme := "http"
 	if r.TLS != nil {
 		scheme = "https"
 	}
-	return u.Scheme == scheme && strings.EqualFold(u.Host, r.Host)
+	if u, err := url.Parse(origin); err != nil || u.Scheme != scheme || !strings.EqualFold(u.Host, r.Host) {
+		return fmt.Sprintf("origin %.100q does not match %s://%s", origin, scheme, r.Host)
+	}
+	return ""
 }
 
 // limitBody caps every request body, so neither JSON decoding nor form parsing (including

@@ -23,6 +23,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -124,9 +126,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, log *sl
 	adv, mode := advisor(c, log)
 	svc := app.New(st, planner, adv, log, app.Config{MentorTimeout: c.timeout, ModelName: c.model})
 	opts := web.Options{Mode: mode}
-	if isLoopback(c.addr) {
-		opts.Hosts = web.LoopbackHosts
-	}
+	opts.Hosts = allowedHosts(c.addr)
 	srv, err := web.New(svc, log, opts)
 	if err != nil {
 		return err
@@ -169,16 +169,22 @@ func run(ctx context.Context, args []string, getenv func(string) string, log *sl
 	return nil
 }
 
-// isLoopback reports whether addr listens on this machine only. An empty host (":8080") listens
-// on every interface, so it is not loopback.
-func isLoopback(addr string) bool {
+// allowedHosts returns the Host names to accept. On a loopback address that is the loopback names
+// plus the configured host itself (for example 127.0.0.2), which blocks DNS rebinding. On any
+// other address (":8080", a LAN IP) it returns nil: every Host is accepted, and the README says to
+// put authentication in front.
+func allowedHosts(addr string) []string {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
-		return false
-	}
-	if host == "localhost" {
-		return true
+		return nil
 	}
 	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		return nil
+	}
+	hosts := slices.Clone(web.LoopbackHosts)
+	if host = strings.ToLower(host); !slices.Contains(hosts, host) {
+		hosts = append(hosts, host)
+	}
+	return hosts
 }

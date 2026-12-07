@@ -157,7 +157,7 @@ func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
 	for _, sk := range u.Skills {
 		p.Skills = append(p.Skills, skillRow{ID: sk.SkillID, Name: s.svc.SkillName(sk.SkillID), Level: sk.Level, Years: sk.Years})
 	}
-	for _, id := range u.RemovedGaps {
+	for _, id := range s.svc.Excluded(u) {
 		p.Removed = append(p.Removed, skills.Skill{ID: id, Name: s.svc.SkillName(id)})
 	}
 	if u.Path != nil {
@@ -223,6 +223,15 @@ func (s *Server) uiRemoveGap(r *http.Request) error {
 		return err
 	}
 	_, err = s.svc.RemoveGap(r.Context(), r.PathValue("id"), id)
+	return err
+}
+
+func (s *Server) uiRestoreGap(r *http.Request) error {
+	id, err := skillIDParam(r)
+	if err != nil {
+		return err
+	}
+	_, err = s.svc.RestoreGap(r.Context(), r.PathValue("id"), id)
 	return err
 }
 

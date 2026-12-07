@@ -30,6 +30,7 @@ type Service interface {
 	GoalTitle(g profile.Goal) string
 	MentorTimeout() time.Duration
 	GapsOf(u profile.User) []plan.Gap
+	Excluded(u profile.User) []int
 
 	User(ctx context.Context, id string) (profile.User, error)
 	Users(ctx context.Context) ([]profile.User, error)
@@ -42,6 +43,7 @@ type Service interface {
 	SetGoal(ctx context.Context, id string, g profile.Goal) (profile.User, error)
 	AddGap(ctx context.Context, id string, skillID int) (profile.User, error)
 	RemoveGap(ctx context.Context, id string, skillID int) (profile.User, error)
+	RestoreGap(ctx context.Context, id string, skillID int) (profile.User, error)
 	SetStepDone(ctx context.Context, id string, skillID int, done bool) (profile.User, error)
 
 	Tailor(ctx context.Context, id string) (profile.User, error)
@@ -101,6 +103,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/users/{id}/gaps", s.api(s.apiGaps))
 	mux.Handle("POST /api/users/{id}/gaps", s.api(s.apiAddGap))
 	mux.Handle("DELETE /api/users/{id}/gaps/{skillID}", s.api(s.apiRemoveGap))
+	mux.Handle("POST /api/users/{id}/gaps/{skillID}/restore", s.api(s.apiRestoreGap))
 	mux.Handle("GET /api/users/{id}/path", s.api(s.apiPath))
 	mux.Handle("POST /api/users/{id}/path/tailor", s.api(s.apiTailor))
 	mux.Handle("PUT /api/users/{id}/path/steps/{skillID}/done", s.api(s.apiStepDone(true)))
@@ -118,6 +121,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /u/{id}/goal", s.form("#goal", s.uiSetGoal))
 	mux.Handle("POST /u/{id}/gaps", s.form("#gaps", s.uiAddGap))
 	mux.Handle("POST /u/{id}/gaps/{skillID}/delete", s.form("#gaps", s.uiRemoveGap))
+	mux.Handle("POST /u/{id}/gaps/{skillID}/restore", s.form("#gaps", s.uiRestoreGap))
 	mux.Handle("POST /u/{id}/steps/{skillID}/toggle", s.form("#path", s.uiToggleStep))
 	mux.Handle("POST /u/{id}/tailor", s.form("#path", s.uiTailor))
 	mux.Handle("POST /u/{id}/ask", s.form("#ask", s.uiAsk))

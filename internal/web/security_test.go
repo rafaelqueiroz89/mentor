@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	mentoradv "github.com/rafaelqueiroz89/mentor/internal/mentor"
@@ -24,7 +25,7 @@ func TestSecurityHeaders(t *testing.T) {
 		if csp := h.Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") || strings.Contains(csp, "unsafe-inline") {
 			t.Errorf("%s: CSP = %q", path, csp)
 		}
-		for name, want := range map[string]string{"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer"} {
+		for name, want := range map[string]string{"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin"} {
 			if got := h.Get(name); got != want {
 				t.Errorf("%s: %s = %q, want %q", path, name, got, want)
 			}
@@ -158,5 +159,132 @@ func TestMalformedFormsChangeNothing(t *testing.T) {
 		if st.Done {
 			t.Errorf("a rejected form marked step %d done", st.SkillID)
 		}
+	}
+}
+
+// countingAdvisor counts Mentor calls, to prove a rejected request never reached the advisor.
+type countingAdvisor struct{ calls *atomic.Int32 }
+
+func (c countingAdvisor) Tailor(ctx context.Context, req mentoradv.Request) (mentoradv.Tailoring, error) {
+	c.calls.Add(1)
+	return echoAdvisor{}.Tailor(ctx, req)
+}
+
+func (c countingAdvisor) Ask(ctx context.Context, req mentoradv.Request, q string) (string, error) {
+	c.calls.Add(1)
+	return "ok", nil
+}
+
+// TestFormsRejectOtherContentTypes covers routes whose input is only the URL: ParseForm ignores
+// non-form bodies, so the content type itself must be checked before anything runs.
+func TestFormsRejectOtherContentTypes(t *testing.T) {
+	var calls atomic.Int32
+	ts := newServer(t, countingAdvisor{&calls})
+	var u userResp
+	call(t, ts, "POST", "/api/users", `{"name":"Ada"}`, &u)
+	call(t, ts, "PUT", "/api/users/"+u.ID+"/skills", `[{"skill_id":91,"level":"expert","years":10}]`, nil)
+	call(t, ts, "PUT", "/api/users/"+u.ID+"/goal", `{"kind":"stack","skill_ids":[113]}`, &u)
+	var before struct{ Revision int }
+	call(t, ts, "GET", "/api/users/"+u.ID, "", &before)
+
+	base := ts.URL + "/u/" + u.ID
+	tests := []struct{ name, path, ctype, body string }{
+		{"multipart skill delete", "/skills/91/delete", "multipart/form-data; boundary=x", "--x--"},
+		{"text gap delete", "/gaps/7/delete", "text/plain", "anything"},
+		{"JSON tailor", "/tailor", "application/json", "{}"},
+		{"body without type", "/tailor", "", "x"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req, _ := http.NewRequest("POST", base+tt.path, strings.NewReader(tt.body))
+			req.Header.Del("Content-Type")
+			if tt.ctype != "" {
+				req.Header.Set("Content-Type", tt.ctype)
+			}
+			resp, err := http.DefaultTransport.RoundTrip(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusUnsupportedMediaType {
+				t.Errorf("status = %d, want 415", resp.StatusCode)
+			}
+		})
+	}
+
+	var after struct{ Revision int }
+	call(t, ts, "GET", "/api/users/"+u.ID, "", &after)
+	if after.Revision != before.Revision || calls.Load() != 0 {
+		t.Errorf("rejected requests changed state: revision %d -> %d, Mentor calls %d", before.Revision, after.Revision, calls.Load())
+	}
+
+	// An empty POST (a form with no fields, as some clients send it) is still fine.
+	resp, err := http.Post(base+"/tailor", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || calls.Load() != 1 {
+		t.Errorf("empty POST: status %d, Mentor calls %d", resp.StatusCode, calls.Load())
+	}
+}
+
+func TestEmptyPathPage(t *testing.T) {
+	ts := newServer(t, mentoradv.Offline{})
+	client := ts.Client()
+	resp, err := client.PostForm(ts.URL+"/users", url.Values{"name": {"Ada"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	userURL := resp.Request.URL.String()
+	resp.Body.Close()
+	post := func(path string, form url.Values) string {
+		t.Helper()
+		resp, err := client.PostForm(userURL+path, form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return string(b)
+	}
+	post("/goal", url.Values{"kind": {"stack"}, "skill_id": {"52"}})
+	page := post("/gaps/52/delete", url.Values{})
+	for _, want := range []string{"you removed the remaining gaps", "Golang (restore)"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("emptied path page lacks %q", want)
+		}
+	}
+	for _, bad := range []string{"<progress", "Tailor with Mentor", "already have every skill"} {
+		if strings.Contains(page, bad) {
+			t.Errorf("emptied path page shows %q", bad)
+		}
+	}
+	page = post("/gaps/52/restore", url.Values{})
+	if !strings.Contains(page, "<progress") || strings.Contains(page, "(restore)") {
+		t.Error("restore did not bring the step back")
+	}
+}
+
+func TestAPIRestoreGap(t *testing.T) {
+	ts := newServer(t, mentoradv.Offline{})
+	var u struct {
+		ID       string `json:"id"`
+		Excluded []int  `json:"excluded_gaps"`
+		Gaps     []struct {
+			SkillID int `json:"skill_id"`
+		} `json:"gaps"`
+	}
+	call(t, ts, "POST", "/api/users", `{"name":"Ada"}`, &u)
+	base := "/api/users/" + u.ID
+	call(t, ts, "PUT", base+"/goal", `{"kind":"stack","skill_ids":[52]}`, &u)
+	if code := call(t, ts, "DELETE", base+"/gaps/52", "", &u); code != http.StatusOK || len(u.Gaps) != 0 || len(u.Excluded) != 1 {
+		t.Fatalf("remove: %d %+v", code, u)
+	}
+	if code := call(t, ts, "POST", base+"/gaps/52/restore", "", &u); code != http.StatusOK || len(u.Gaps) != 1 || len(u.Excluded) != 0 {
+		t.Fatalf("restore: %d %+v", code, u)
+	}
+	if code := call(t, ts, "POST", base+"/gaps/52/restore", "", nil); code != http.StatusNotFound {
+		t.Errorf("restoring twice: %d, want 404", code)
 	}
 }

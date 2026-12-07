@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,8 +18,9 @@ import (
 const maxBody = 64 << 10
 
 var (
-	errBadRequest = errors.New("bad request")
-	errTooLarge   = errors.New("request body too large")
+	errBadRequest  = errors.New("bad request")
+	errTooLarge    = errors.New("request body too large")
+	errUnsupported = errors.New("unsupported content type")
 )
 
 // statusOf maps domain errors to HTTP status codes and a message safe to show the client.
@@ -28,6 +30,8 @@ func (s *Server) statusOf(r *http.Request, err error) (int, string) {
 		return http.StatusNotFound, err.Error()
 	case errors.Is(err, errTooLarge):
 		return http.StatusRequestEntityTooLarge, err.Error()
+	case errors.Is(err, errUnsupported):
+		return http.StatusUnsupportedMediaType, err.Error()
 	case errors.Is(err, profile.ErrInvalid), errors.Is(err, errBadRequest):
 		return http.StatusBadRequest, err.Error()
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
@@ -56,9 +60,16 @@ func decode(r *http.Request, v any) error {
 	return nil
 }
 
-// parseForm parses a URL-encoded form body and maps its failures to errBadRequest or errTooLarge.
-// Handlers then read r.PostForm only, so query-string values never change state.
+// parseForm accepts an empty body or a URL-encoded form, parses it, and maps failures to
+// errUnsupported, errBadRequest or errTooLarge. ParseForm silently ignores other content types,
+// so they are refused here rather than reaching a handler. Handlers then read r.PostForm only,
+// so query-string values never change state.
 func parseForm(r *http.Request) error {
+	if ct := r.Header.Get("Content-Type"); ct != "" || r.ContentLength != 0 {
+		if mt, _, err := mime.ParseMediaType(ct); err != nil || mt != "application/x-www-form-urlencoded" {
+			return fmt.Errorf("%w: send application/x-www-form-urlencoded, not %q", errUnsupported, ct)
+		}
+	}
 	if err := r.ParseForm(); err != nil {
 		return bodyError(err)
 	}
