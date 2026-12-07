@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark light">
   <title>{{.Title}}</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
@@ -11,8 +11,8 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="/">Mentor</a>
-    <span class="mode" title="How Mentor's LLM is configured">LLM: {{.Mode}}</span>
+    <a class="brand" href="/"><span class="logo" aria-hidden="true">&#10022;</span>Mentor</a>
+    <span class="mode" title="How Mentor's LLM is configured"><span class="dot{{if .Live}} live{{end}}" aria-hidden="true"></span>{{.Mode}}</span>
   </header>
   <main id="main" tabindex="-1">
     {{if .Err}}<p class="banner error" role="alert">{{.Err}}</p>{{end}}

@@ -1,22 +1,43 @@
 {{define "content"}}
-<section class="card" aria-labelledby="intro">
-  <h1 id="intro">Learning paths beyond your stack</h1>
-  <p class="muted">Tell Mentor what you know and where you want to go. It finds the gaps in the skill
-    graph, builds an ordered path with time estimates, and uses Claude to tailor it to you.</p>
+<section class="hero" aria-labelledby="intro">
+  <h1 id="intro">Go <span class="gradient-text">beyond your stack</span></h1>
+  <p>Tell Mentor what you know and where you want to go. It finds the gaps in the skill graph,
+    builds an ordered path with time estimates, and uses Claude to tailor it to you.</p>
   <form method="post" action="/users" class="row">
     <label for="name" class="sr-only">Your name</label>
-    <input id="name" name="name" placeholder="Your name" required maxlength="80" autocomplete="name" autofocus>
-    <button>Create profile</button>
+    <input id="name" name="name" placeholder="What's your name?" required maxlength="80" autocomplete="name" autofocus>
+    <button class="primary big">Start my path</button>
   </form>
 </section>
 
+<div class="features">
+  <section class="card feature">
+    <span class="icon" aria-hidden="true">&#129517;</span>
+    <h2>Find the gaps</h2>
+    <p>Pick a role, a stack or a project. Mentor walks the skill graph and lists what is missing, prerequisites first.</p>
+  </section>
+  <section class="card feature">
+    <span class="icon" aria-hidden="true">&#128739;&#65039;</span>
+    <h2>Get a real path</h2>
+    <p>Ordered steps with hour estimates that shrink for what you already know from a related skill.</p>
+  </section>
+  <section class="card feature">
+    <span class="icon" aria-hidden="true">&#10024;</span>
+    <h2>Tailored by Claude</h2>
+    <p>Mentor reorders and re-estimates the path for you, and answers what to do next. If it is down, the path still works.</p>
+  </section>
+</div>
+
 {{if .Users}}
 <section class="card" aria-labelledby="profiles">
-  <h2 id="profiles">Profiles</h2>
-  <ul class="list">
+  <div class="card-head"><span class="step-badge cool" aria-hidden="true">{{len .Users}}</span><h2 id="profiles">Profiles</h2></div>
+  <ul class="profiles">
     {{range .Users}}
-    <li><a href="/u/{{.ID}}">{{.Name}}</a>
-      <span class="muted">{{len .Skills}} skills{{if .Path}}, {{len .Path.Steps}} steps on the path{{end}}</span></li>
+    <li><a class="profile-link" href="/u/{{.ID}}">
+      <span class="avatar" aria-hidden="true">{{initials .Name}}</span>
+      <span><strong>{{.Name}}</strong><br>
+        <span class="muted small">{{len .Skills}} skills{{if .Path}} &middot; {{len .Path.Steps}} steps{{end}}</span></span>
+    </a></li>
     {{end}}
   </ul>
 </section>

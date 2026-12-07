@@ -67,10 +67,12 @@ type layoutData struct {
 	Title string
 	Mode  string
 	Err   string // flash message from the last form post
+	Live  bool   // Mentor calls Claude without injected faults (green dot in the header)
 }
 
 func (s *Server) layout(r *http.Request, title string) layoutData {
-	return layoutData{Title: title, Mode: s.opts.Mode, Err: r.URL.Query().Get("err")}
+	live := strings.HasPrefix(s.opts.Mode, "Claude") && !strings.Contains(s.opts.Mode, "fault")
+	return layoutData{Title: title, Mode: s.opts.Mode, Err: r.URL.Query().Get("err"), Live: live}
 }
 
 type indexPage struct {

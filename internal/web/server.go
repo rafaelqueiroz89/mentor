@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/rafaelqueiroz89/mentor/internal/plan"
 	"github.com/rafaelqueiroz89/mentor/internal/profile"
@@ -160,5 +161,26 @@ var funcs = template.FuncMap{
 		}
 		return t.Local().Format("15:04:05")
 	},
-	"iso": func(t time.Time) string { return t.Format(time.RFC3339) },
+	"iso":      func(t time.Time) string { return t.Format(time.RFC3339) },
+	"initials": initials,
+}
+
+// initials returns up to two uppercase initials for an avatar, for example "Ada Lovelace" -> "AL".
+func initials(name string) string {
+	var out []rune
+	for _, word := range strings.Fields(name) {
+		for _, r := range word {
+			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+				out = append(out, unicode.ToUpper(r))
+				break
+			}
+		}
+		if len(out) == 2 {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return "?"
+	}
+	return string(out)
 }
