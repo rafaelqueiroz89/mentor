@@ -107,13 +107,14 @@ func TestClassify(t *testing.T) {
 
 // fakeClaude serves the Messages API with a canned reply and records the last request body.
 type fakeClaude struct {
-	status   int
-	text     string
-	stop     string
-	delay    time.Duration
-	calls    int
-	lastBody map[string]any
-	lastAuth string
+	status    int
+	failFirst int // answer the first failFirst calls with 529 overloaded
+	text      string
+	stop      string
+	delay     time.Duration
+	calls     int
+	lastBody  map[string]any
+	lastAuth  string
 }
 
 func (f *fakeClaude) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +130,12 @@ func (f *fakeClaude) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Retry-After-Ms", "1") // keep SDK retries fast in tests
+	if f.calls <= f.failFirst {
+		w.WriteHeader(529)
+		fmt.Fprint(w, `{"type":"error","error":{"type":"overloaded_error","message":"overloaded"}}`)
+		return
+	}
 	if f.status != 0 && f.status != http.StatusOK {
 		w.WriteHeader(f.status)
 		fmt.Fprint(w, `{"type":"error","error":{"type":"overloaded_error","message":"overloaded"}}`)
@@ -280,5 +287,37 @@ func TestFaultyWithoutNextActsOffline(t *testing.T) {
 	_, err := mentor.Faulty{}.Tailor(context.Background(), mentor.Request{})
 	if mentor.Classify(err) != mentor.ReasonDisabled {
 		t.Errorf("Faulty{} error = %v, want disabled", err)
+	}
+}
+
+// TestClaudeRetriesOnce checks the client's retry budget: one retry rescues a single overloaded
+// answer, and a second failure is reported as an API error instead of retrying forever.
+func TestClaudeRetriesOnce(t *testing.T) {
+	req := mentor.Request{Steps: path}
+	tests := []struct {
+		name       string
+		failFirst  int
+		wantCalls  int
+		wantReason mentor.Reason // empty means success
+	}{
+		{"one overload then success", 1, 2, ""},
+		{"overloaded twice", 5, 2, mentor.ReasonAPI},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := fakeClaude{text: mustJSON(t, tailoring(7, 33, 113)), failFirst: tt.failFirst}
+			_, err := newClaude(t, &f).Tailor(context.Background(), req)
+			if got := mentor.Classify(err); err != nil && got != tt.wantReason || err == nil && tt.wantReason != "" {
+				t.Errorf("Tailor() error = %v, want reason %q", err, tt.wantReason)
+			}
+			if f.calls != tt.wantCalls {
+				t.Errorf("calls = %d, want %d", f.calls, tt.wantCalls)
+			}
+		})
+	}
+
+	f := fakeClaude{failFirst: 5}
+	if _, err := newClaude(t, &f).Ask(context.Background(), req, "q"); mentor.Classify(err) != mentor.ReasonAPI || !strings.Contains(mentor.Detail(err), "529") {
+		t.Errorf("Ask() on overload error = %v, want an API error naming HTTP 529", err)
 	}
 }

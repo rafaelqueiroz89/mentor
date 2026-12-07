@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -35,9 +34,11 @@ func TestShutdownLetsMentorFallbackFinish(t *testing.T) {
 		"MENTOR_LLM_TIMEOUT": "400ms",
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	calling := make(chan struct{}, 1)
+	log := slog.New(signalOn{"mentor tailor start", calling})
 	done := make(chan error, 1)
 	go func() {
-		done <- run(ctx, nil, func(k string) string { return env[k] }, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		done <- run(ctx, nil, func(k string) string { return env[k] }, log)
 	}()
 
 	base := "http://" + addr
@@ -68,8 +69,12 @@ func TestShutdownLetsMentorFallbackFinish(t *testing.T) {
 		tailored <- result{p, err}
 	}()
 
-	time.Sleep(100 * time.Millisecond) // the tailor call is now waiting on Mentor
-	cancel()                           // what SIGINT does
+	select {
+	case <-calling: // the tailor request is now waiting on Mentor
+	case <-time.After(5 * time.Second):
+		t.Fatal("the tailor call never reached Mentor")
+	}
+	cancel() // what SIGINT does
 
 	r := <-tailored
 	if r.err != nil {
@@ -114,3 +119,25 @@ func postJSON(t *testing.T, url, body string) map[string]any {
 	}
 	return out
 }
+
+// signalOn is a slog handler that discards records but signals once it sees msg, so a test can
+// wait for a point inside the server instead of sleeping.
+type signalOn struct {
+	msg string
+	ch  chan struct{}
+}
+
+func (signalOn) Enabled(context.Context, slog.Level) bool { return true }
+
+func (h signalOn) Handle(_ context.Context, r slog.Record) error {
+	if r.Message == h.msg {
+		select {
+		case h.ch <- struct{}{}:
+		default:
+		}
+	}
+	return nil
+}
+
+func (h signalOn) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h signalOn) WithGroup(string) slog.Handler      { return h }
