@@ -109,3 +109,25 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   timeout.
 - **Commits:** `5f613b1`, `1cc4c4f`
 - **Looking back:**
+
+### D6. One server-rendered page per user, forms only, API alongside
+
+- **When:** day 1
+- **Area:** interface
+- **Context:** the demo is a 3-minute screen recording that must show all five capabilities, and
+  judges read the Go, not a front-end.
+- **Options considered:** a JSON API plus a JS single-page app; `html/template` pages with plain
+  forms; API only, demoed with curl.
+- **Choice:** both a REST API (`/api/...`, JSON, unknown fields rejected) and an `html/template`
+  UI that puts profile, gaps, path, progress and "Ask Mentor" on one page per user. Forms use
+  POST-redirect-GET; validation errors come back as a flash banner. The only JavaScript disables
+  the Mentor buttons and shows "Mentor is thinking..." while a call runs. Templates and CSS are
+  embedded, so the binary is self-contained.
+- **Why:** one page keeps the whole story on screen for the video; plain forms are trivially
+  testable with `httptest`; the API proves the same use cases are reachable programmatically.
+  A Mentor failure is a normal 200 with `path.mentor.ok=false` and a reason, never a 5xx.
+  Trade-off: full page reloads, fine for this scale.
+- **Agent's role:** the agent built both layers on the same `app.Service` and drove the UI in a
+  browser to check the fallback banner before committing.
+- **Commits:**
+- **Looking back:**
