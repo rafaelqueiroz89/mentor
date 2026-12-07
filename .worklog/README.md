@@ -177,7 +177,8 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   skills lost when also a prerequisite, and stale LLM answers saved after the path changed.
 - Limits: one process and one JSON file; no login (local tool, loopback only); hour estimates
   are coarse by design and the LLM refines them.
-- The Claude integration is tested against a fake Messages API (including retries); the live
-  test `MENTOR_LIVE=1 go test -run Live -v ./internal/mentor/` needs an `ANTHROPIC_API_KEY`.
+- The Claude integration is tested against a fake Messages API (including retries), and was run
+  live on 2026-12-07: a senior C# developer's 64h path became 40h, a beginner's 90h, all
+  answers valid (see [reviews.md](reviews.md)). Rerun: `MENTOR_LIVE=1 go test -run Live -v ./internal/mentor/`.
 - A third pass asked Codex to rate the whole repo out of 10 and list what would raise it; D7 is
   the result. Ratings are in [reviews.md](reviews.md).

@@ -85,3 +85,18 @@ Codex found no production regression and confirmed every round-2 request done. I
 live test gave Tailor and Ask one shared 20s deadline; each now gets its own, as in the app. Its
 remaining suggestions (keep form input after a validation error, more outcome assertions in the
 concurrency test) are listed as follow-ups. Full text: [reviews/5-rating-round3.md](reviews/5-rating-round3.md).
+
+## Live Claude run (2026-12-07)
+
+The opt-in live test and the app were run against the real API (`claude-opus-5-5`) with a real key.
+
+| Learner | Graph path | Tailored | Tailor call | Ask call |
+|---|---:|---:|---:|---:|
+| Senior C# developer (10y C#, 8y ASP.NET Core), Go + GraphQL | 64h | 40h | 6.7s | 3.7s |
+| Beginner (HTML, 6 months), same path | 64h | 90h | 4.1s | 3.4s |
+| App, "Go backend developer" role, C# expert + MSSQL | 340h | 184h | 10.5s | ~10s |
+
+Both answers passed `mentor.Validate` with no fallback. The notes were specific to each person:
+for the C# developer, "skim syntax, structs, interfaces and packages… spend real time on goroutines,
+channels, explicit error returns"; for the beginner, "Go will be your first real programming
+language… your HTML background does not transfer much here". The key never appeared in the logs.
