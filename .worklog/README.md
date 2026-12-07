@@ -155,6 +155,20 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Commits:** `a517327`, `c105e5c`, `99279e7`
 - **Looking back:** Should have started with the CSP: it forced the cleaner template structure.
 
+### D8. Gap removals keep their provenance; empty paths say why
+
+- **When:** day 1, after the second Codex rating (8.5/10)
+- **Area:** domain logic, HTTP layer
+- **Context:** Restore turned a goal requirement into a permanent manual gap, and an empty path
+  could not tell "you know everything" from "you removed the rest".
+- **Options considered:** keep one gap list with origins; keep `AddedGaps` and `RemovedGaps` but
+  give each operation one meaning.
+- **Choice:** removing a manual gap only undoes the addition; only a goal requirement is recorded
+  as removed; Restore only clears that record. The planner reports which removals actually empty
+  the path, and the UI, API and fallback answer use that. UI forms must be URL-encoded (or empty).
+- **Why:** keeps the stored data minimal and every operation reversible. Trade-off: none found.
+- **Commits:** see `git log --grep="Decision: D8"`
+
 ## Anything else
 
 - Every meaningful change was reviewed by Claude and Codex independently, then reconciled in a
