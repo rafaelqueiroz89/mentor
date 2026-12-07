@@ -24,6 +24,14 @@ import (
 
 func newServer(t *testing.T, adv mentoradv.Advisor) *httptest.Server {
 	t.Helper()
+	return newServerWith(t, adv, web.Options{Mode: "test"})
+}
+
+// The application service must satisfy the interface the web layer declares.
+var _ web.Service = (*app.Service)(nil)
+
+func newServerWith(t *testing.T, adv mentoradv.Advisor, opts web.Options) *httptest.Server {
+	t.Helper()
 	g, err := skills.Load(bytes.NewReader(mentor.SkillsJSON))
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +46,7 @@ func newServer(t *testing.T, adv mentoradv.Advisor) *httptest.Server {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	svc := app.New(st, p, adv, log, app.Config{MentorTimeout: 50 * time.Millisecond})
-	srv, err := web.New(svc, log, "test")
+	srv, err := web.New(svc, log, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

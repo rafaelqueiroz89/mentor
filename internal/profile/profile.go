@@ -218,6 +218,8 @@ type Answer struct {
 	Source   Source    `json:"source"`
 	Notice   string    `json:"notice,omitempty"`
 	At       time.Time `json:"at"`
+	// Stale is set when the profile or path changed after the answer was given.
+	Stale bool `json:"stale,omitempty"`
 }
 
 // User is the aggregate Mentor stores: profile, goal, gap overrides and path.

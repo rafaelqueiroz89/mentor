@@ -19,6 +19,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -122,7 +123,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, log *sl
 	}
 	adv, mode := advisor(c, log)
 	svc := app.New(st, planner, adv, log, app.Config{MentorTimeout: c.timeout, ModelName: c.model})
-	srv, err := web.New(svc, log, mode)
+	opts := web.Options{Mode: mode}
+	if isLoopback(c.addr) {
+		opts.Hosts = web.LoopbackHosts
+	}
+	srv, err := web.New(svc, log, opts)
 	if err != nil {
 		return err
 	}
@@ -162,4 +167,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, log *sl
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	return nil
+}
+
+// isLoopback reports whether addr listens on this machine only. An empty host (":8080") listens
+// on every interface, so it is not loopback.
+func isLoopback(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

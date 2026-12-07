@@ -17,6 +17,7 @@ import (
 	"github.com/rafaelqueiroz89/mentor/internal/mentor"
 	"github.com/rafaelqueiroz89/mentor/internal/plan"
 	"github.com/rafaelqueiroz89/mentor/internal/profile"
+	"github.com/rafaelqueiroz89/mentor/internal/skills"
 )
 
 // Store persists users. Get returns an error wrapping profile.ErrNotFound for unknown ids.
@@ -59,8 +60,17 @@ func New(store Store, planner *plan.Planner, advisor mentor.Advisor, log *slog.L
 	return &Service{store: store, planner: planner, advisor: advisor, log: log, cfg: cfg}
 }
 
-// Planner exposes the planner for read-only views (skill list, role catalog).
-func (s *Service) Planner() *plan.Planner { return s.planner }
+// Skills lists every skill in the graph, sorted by name.
+func (s *Service) Skills() []skills.Skill { return s.planner.Graph().All() }
+
+// SkillName returns the name of a skill, or a placeholder for an unknown id.
+func (s *Service) SkillName(id int) string { return s.planner.Graph().Name(id) }
+
+// Roles lists the role catalog.
+func (s *Service) Roles() []plan.Role { return s.planner.Roles() }
+
+// GoalTitle describes a goal for people, for example "Go backend developer".
+func (s *Service) GoalTitle(g profile.Goal) string { return s.planner.GoalTitle(g) }
 
 // MentorTimeout is the configured deadline for one Mentor call.
 func (s *Service) MentorTimeout() time.Duration { return s.cfg.MentorTimeout }
@@ -109,6 +119,10 @@ func (s *Service) update(ctx context.Context, id string, fn func(u *profile.User
 	u, err := s.store.Get(ctx, id)
 	if err != nil {
 		return profile.User{}, err
+	}
+	// Any change other than a new answer makes the saved answer outdated; Ask replaces it in fn.
+	if u.LastAnswer != nil {
+		u.LastAnswer.Stale = true
 	}
 	cause, err := fn(&u)
 	if err != nil {

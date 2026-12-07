@@ -14,6 +14,36 @@ import (
 	"github.com/rafaelqueiroz89/mentor/internal/skills"
 )
 
+// formHandler handles a parsed UI form post and returns the outcome; form turns it into a redirect.
+type formHandler func(r *http.Request) error
+
+// form parses the body before h runs, so a malformed or oversized form never changes state, then
+// redirects back to the user page (POST, redirect, GET) at anchor.
+func (s *Server) form(anchor string, h formHandler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		err := parseForm(r)
+		if err == nil {
+			err = h(r)
+		}
+		s.back(w, r, err, anchor)
+	})
+}
+
+// back redirects to the user page after a form post. Validation errors come back as a flash
+// message so the user stays on the page; anything else is an error page.
+func (s *Server) back(w http.ResponseWriter, r *http.Request, err error, anchor string) {
+	target := "/u/" + url.PathEscape(r.PathValue("id"))
+	if err != nil {
+		code, msg := s.statusOf(r, err)
+		if code != http.StatusBadRequest && code != http.StatusNotFound {
+			http.Error(w, msg, code)
+			return
+		}
+		target += "?err=" + url.QueryEscape(msg)
+	}
+	http.Redirect(w, r, target+anchor, http.StatusSeeOther)
+}
+
 // render executes a page into a buffer first, so a template error becomes a clean 500 instead
 // of half a page.
 func (s *Server) render(w http.ResponseWriter, r *http.Request, page string, data any) {
@@ -27,36 +57,25 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page string, dat
 	_, _ = buf.WriteTo(w)
 }
 
-// uiError shows an error page for errors that are not simple validation failures.
+// uiError shows a plain error page.
 func (s *Server) uiError(w http.ResponseWriter, r *http.Request, err error) {
 	code, msg := s.statusOf(r, err)
 	http.Error(w, msg, code)
 }
 
-// back redirects to the user page after a form post, carrying a flash message. Validation errors
-// come back as flash messages so the user stays on the page.
-func (s *Server) back(w http.ResponseWriter, r *http.Request, err error, anchor string) {
-	target := "/u/" + url.PathEscape(r.PathValue("id"))
-	if err != nil {
-		code, msg := s.statusOf(r, err)
-		if code != http.StatusBadRequest && code != http.StatusNotFound {
-			s.uiError(w, r, err)
-			return
-		}
-		target += "?err=" + url.QueryEscape(msg)
-	}
-	http.Redirect(w, r, target+anchor, http.StatusSeeOther)
-}
-
 type layoutData struct {
 	Title string
 	Mode  string
+	Err   string // flash message from the last form post
+}
+
+func (s *Server) layout(r *http.Request, title string) layoutData {
+	return layoutData{Title: title, Mode: s.opts.Mode, Err: r.URL.Query().Get("err")}
 }
 
 type indexPage struct {
 	layoutData
 	Users []profile.User
-	Err   string
 }
 
 func (s *Server) uiIndex(w http.ResponseWriter, r *http.Request) {
@@ -65,19 +84,19 @@ func (s *Server) uiIndex(w http.ResponseWriter, r *http.Request) {
 		s.uiError(w, r, err)
 		return
 	}
-	s.render(w, r, "index.html", indexPage{
-		layoutData: layoutData{Title: "Mentor", Mode: s.mode},
-		Users:      users,
-		Err:        r.URL.Query().Get("err"),
-	})
+	s.render(w, r, "index.html", indexPage{layoutData: s.layout(r, "Mentor"), Users: users})
 }
 
 func (s *Server) uiCreateUser(w http.ResponseWriter, r *http.Request) {
-	u, err := s.svc.CreateUser(r.Context(), r.FormValue("name"))
+	err := parseForm(r)
+	var u profile.User
+	if err == nil {
+		u, err = s.svc.CreateUser(r.Context(), r.PostForm.Get("name"))
+	}
 	if err != nil {
 		code, msg := s.statusOf(r, err)
 		if code != http.StatusBadRequest {
-			s.uiError(w, r, err)
+			http.Error(w, msg, code)
 			return
 		}
 		http.Redirect(w, r, "/?err="+url.QueryEscape(msg), http.StatusSeeOther)
@@ -102,7 +121,6 @@ type stepRow struct {
 type userPage struct {
 	layoutData
 	User      profile.User
-	Err       string
 	Skills    []skillRow
 	AllSkills []skills.Skill
 	Roles     []plan.Role
@@ -110,6 +128,7 @@ type userPage struct {
 	GoalTitle string
 	GoalSkill int // the selected skill for a single-skill stack goal
 	Gaps      []plan.Gap
+	Removed   []skills.Skill // gaps the user took off the list, which they can restore
 	Steps     []stepRow
 	Progress  app.Progress
 	Timeout   string
@@ -121,15 +140,13 @@ func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
 		s.uiError(w, r, err)
 		return
 	}
-	g := s.svc.Planner().Graph()
 	p := userPage{
-		layoutData: layoutData{Title: u.Name + " - Mentor", Mode: s.mode},
+		layoutData: s.layout(r, u.Name+" - Mentor"),
 		User:       u,
-		Err:        r.URL.Query().Get("err"),
-		AllSkills:  g.All(),
-		Roles:      s.svc.Planner().Roles(),
+		AllSkills:  s.svc.Skills(),
+		Roles:      s.svc.Roles(),
 		Levels:     profile.Levels(),
-		GoalTitle:  s.svc.Planner().GoalTitle(u.Goal),
+		GoalTitle:  s.svc.GoalTitle(u.Goal),
 		Gaps:       s.svc.GapsOf(u),
 		Progress:   app.ProgressOf(u),
 		Timeout:    s.svc.MentorTimeout().String(),
@@ -138,7 +155,10 @@ func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
 		p.GoalSkill = u.Goal.SkillIDs[0]
 	}
 	for _, sk := range u.Skills {
-		p.Skills = append(p.Skills, skillRow{ID: sk.SkillID, Name: g.Name(sk.SkillID), Level: sk.Level, Years: sk.Years})
+		p.Skills = append(p.Skills, skillRow{ID: sk.SkillID, Name: s.svc.SkillName(sk.SkillID), Level: sk.Level, Years: sk.Years})
+	}
+	for _, id := range u.RemovedGaps {
+		p.Removed = append(p.Removed, skills.Skill{ID: id, Name: s.svc.SkillName(id)})
 	}
 	if u.Path != nil {
 		next, hasNext := u.Path.Next()
@@ -149,93 +169,82 @@ func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "user.html", p)
 }
 
-// formInt parses a positive integer form field.
-func formInt(r *http.Request, name string) (int, error) {
-	v, err := strconv.Atoi(strings.TrimSpace(r.FormValue(name)))
-	if err != nil || v <= 0 {
-		return 0, fmt.Errorf("%w: choose a value for %s", errBadRequest, name)
+func (s *Server) uiUpsertSkill(r *http.Request) error {
+	id, err := formInt(r, "skill_id")
+	if err != nil {
+		return err
 	}
-	return v, nil
+	level, err := profile.ParseLevel(r.PostForm.Get("level"))
+	if err != nil {
+		return err
+	}
+	years, err := strconv.ParseFloat(strings.TrimSpace(r.PostForm.Get("years")), 64)
+	if err != nil {
+		return fmt.Errorf("%w: years must be a number", errBadRequest)
+	}
+	_, err = s.svc.UpsertSkill(r.Context(), r.PathValue("id"), profile.UserSkill{SkillID: id, Level: level, Years: years})
+	return err
 }
 
-func (s *Server) uiUpsertSkill(w http.ResponseWriter, r *http.Request) {
-	sk, err := func() (profile.UserSkill, error) {
-		id, err := formInt(r, "skill_id")
-		if err != nil {
-			return profile.UserSkill{}, err
-		}
-		level, err := profile.ParseLevel(r.FormValue("level"))
-		if err != nil {
-			return profile.UserSkill{}, err
-		}
-		years, err := strconv.ParseFloat(strings.TrimSpace(r.FormValue("years")), 64)
-		if err != nil {
-			return profile.UserSkill{}, fmt.Errorf("%w: years must be a number", errBadRequest)
-		}
-		return profile.UserSkill{SkillID: id, Level: level, Years: years}, nil
-	}()
-	if err == nil {
-		_, err = s.svc.UpsertSkill(r.Context(), r.PathValue("id"), sk)
-	}
-	s.back(w, r, err, "#profile")
-}
-
-func (s *Server) uiRemoveSkill(w http.ResponseWriter, r *http.Request) {
+func (s *Server) uiRemoveSkill(r *http.Request) error {
 	id, err := skillIDParam(r)
-	if err == nil {
-		_, err = s.svc.RemoveSkill(r.Context(), r.PathValue("id"), id)
+	if err != nil {
+		return err
 	}
-	s.back(w, r, err, "#profile")
+	_, err = s.svc.RemoveSkill(r.Context(), r.PathValue("id"), id)
+	return err
 }
 
-func (s *Server) uiSetGoal(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		s.back(w, r, fmt.Errorf("%w: %v", errBadRequest, err), "#goal")
-		return
-	}
+func (s *Server) uiSetGoal(r *http.Request) error {
 	g := profile.Goal{Kind: profile.GoalKind(r.PostForm.Get("kind")), Target: r.PostForm.Get("target")}
 	for _, v := range r.PostForm["skill_id"] {
-		id, err := strconv.Atoi(strings.TrimSpace(v))
-		if err != nil || id <= 0 {
-			s.back(w, r, fmt.Errorf("%w: skill id %q is not a positive integer", errBadRequest, v), "#goal")
-			return
+		id, err := positiveInt("skill id", v)
+		if err != nil {
+			return err
 		}
 		g.SkillIDs = append(g.SkillIDs, id)
 	}
 	_, err := s.svc.SetGoal(r.Context(), r.PathValue("id"), g)
-	s.back(w, r, err, "#goal")
+	return err
 }
 
-func (s *Server) uiAddGap(w http.ResponseWriter, r *http.Request) {
+func (s *Server) uiAddGap(r *http.Request) error {
 	id, err := formInt(r, "skill_id")
-	if err == nil {
-		_, err = s.svc.AddGap(r.Context(), r.PathValue("id"), id)
+	if err != nil {
+		return err
 	}
-	s.back(w, r, err, "#gaps")
+	_, err = s.svc.AddGap(r.Context(), r.PathValue("id"), id)
+	return err
 }
 
-func (s *Server) uiRemoveGap(w http.ResponseWriter, r *http.Request) {
+func (s *Server) uiRemoveGap(r *http.Request) error {
 	id, err := skillIDParam(r)
-	if err == nil {
-		_, err = s.svc.RemoveGap(r.Context(), r.PathValue("id"), id)
+	if err != nil {
+		return err
 	}
-	s.back(w, r, err, "#gaps")
+	_, err = s.svc.RemoveGap(r.Context(), r.PathValue("id"), id)
+	return err
 }
 
-func (s *Server) uiToggleStep(w http.ResponseWriter, r *http.Request) {
+func (s *Server) uiToggleStep(r *http.Request) error {
 	id, err := skillIDParam(r)
-	if err == nil {
-		_, err = s.svc.SetStepDone(r.Context(), r.PathValue("id"), id, r.FormValue("done") == "true")
+	if err != nil {
+		return err
 	}
-	s.back(w, r, err, "#path")
+	done, err := strconv.ParseBool(r.PostForm.Get("done"))
+	if err != nil {
+		return fmt.Errorf("%w: done must be true or false", errBadRequest)
+	}
+	_, err = s.svc.SetStepDone(r.Context(), r.PathValue("id"), id, done)
+	return err
 }
 
-func (s *Server) uiTailor(w http.ResponseWriter, r *http.Request) {
+func (s *Server) uiTailor(r *http.Request) error {
 	_, err := s.svc.Tailor(r.Context(), r.PathValue("id"))
-	s.back(w, r, err, "#path")
+	return err
 }
 
-func (s *Server) uiAsk(w http.ResponseWriter, r *http.Request) {
-	_, err := s.svc.Ask(r.Context(), r.PathValue("id"), r.FormValue("question"))
-	s.back(w, r, err, "#ask")
+func (s *Server) uiAsk(r *http.Request) error {
+	_, err := s.svc.Ask(r.Context(), r.PathValue("id"), r.PostForm.Get("question"))
+	return err
 }

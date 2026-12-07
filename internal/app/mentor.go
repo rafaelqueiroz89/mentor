@@ -88,6 +88,7 @@ func (s *Service) Tailor(ctx context.Context, id string) (profile.User, error) {
 	callCtx, cancel := context.WithTimeout(ctx, s.cfg.MentorTimeout)
 	defer cancel()
 	start := s.cfg.Now()
+	s.log.Debug("mentor tailor start", "user", id, "steps", len(req.Steps))
 	t, callErr := s.advisor.Tailor(callCtx, req)
 	if callErr == nil {
 		callErr = mentor.Validate(t, req.Steps) // never trust an Advisor implementation blindly
@@ -181,6 +182,9 @@ func (s *Service) fallbackAnswer(u profile.User) string {
 	next, ok := u.Path.Next()
 	done, total, left := u.Path.Progress()
 	if !ok {
+		if total == 0 && len(u.RemovedGaps) > 0 {
+			return "Your path is empty because you removed " + s.names(u.RemovedGaps) + " from the gap list. Restore a skill or add a new one to keep going."
+		}
 		if total == 0 {
 			return "You already have every skill " + s.planner.GoalTitle(u.Goal) + " needs. Add a skill to the gap list to keep going."
 		}
@@ -192,6 +196,15 @@ func (s *Service) fallbackAnswer(u profile.User) string {
 		msg += " After that: " + after + "."
 	}
 	return msg
+}
+
+// names joins skill names for a sentence.
+func (s *Service) names(ids []int) string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = s.planner.Graph().Name(id)
+	}
+	return strings.Join(out, ", ")
 }
 
 func upcoming(p *profile.Path, after int) string {

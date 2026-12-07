@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -70,12 +71,20 @@ func newService(t *testing.T, adv mentorpkg.Advisor) *app.Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clock := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	var (
+		clockMu sync.Mutex
+		clock   = time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	return app.New(st, p, adv, log, app.Config{
 		MentorTimeout: 50 * time.Millisecond,
 		ModelName:     "test-model",
-		Now:           func() time.Time { clock = clock.Add(time.Second); return clock },
+		Now: func() time.Time {
+			clockMu.Lock()
+			defer clockMu.Unlock()
+			clock = clock.Add(time.Second)
+			return clock
+		},
 	})
 }
 
@@ -374,5 +383,119 @@ func TestGapEdits(t *testing.T) {
 	u, _ = s.AddGap(ctx, u.ID, graphQL)
 	if got := stepIDs(u.Path); !slices.Equal(got, []int{graphQL}) {
 		t.Errorf("path after re-adding = %v", got)
+	}
+}
+
+func TestAskFallsBackForEveryFailure(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name   string
+		adv    mentorpkg.Advisor
+		notice string
+	}{
+		{"no key", mentorpkg.Offline{}, "no ANTHROPIC_API_KEY"},
+		{"timeout", mentorpkg.Faulty{Fault: mentorpkg.FaultTimeout}, "did not answer within 50ms"},
+		{"invalid output", mentorpkg.Faulty{Fault: mentorpkg.FaultInvalid}, "failed validation"},
+		{"API error", mentorpkg.Faulty{Fault: mentorpkg.FaultError}, "HTTP 529"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newService(t, tt.adv)
+			u, _ := s.CreateUser(ctx, "Ada")
+			u, _ = s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{nextJS}})
+			ans, err := s.Ask(ctx, u.ID, "what next?")
+			if err != nil {
+				t.Fatalf("Ask() error = %v; a Mentor failure must not be an error", err)
+			}
+			if ans.Source != profile.SourceGraph || !strings.HasPrefix(ans.Text, "Next: JavaScript") || !strings.Contains(ans.Notice, tt.notice) {
+				t.Errorf("Ask() = %+v, want the graph answer with a notice mentioning %q", ans, tt.notice)
+			}
+		})
+	}
+}
+
+func TestLastAnswerGoesStaleAfterChanges(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t, mentorpkg.Offline{})
+	u, _ := s.CreateUser(ctx, "Ada")
+	u, _ = s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{nextJS}})
+	if _, err := s.Ask(ctx, u.ID, "what next?"); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ = s.User(ctx, u.ID); u.LastAnswer.Stale {
+		t.Fatal("a fresh answer is marked stale")
+	}
+	if u, _ = s.SetStepDone(ctx, u.ID, javaScript, true); !u.LastAnswer.Stale {
+		t.Error("answer not marked stale after a step was marked done")
+	}
+	if _, err := s.Ask(ctx, u.ID, "and now?"); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ = s.User(ctx, u.ID); u.LastAnswer.Stale || !strings.HasPrefix(u.LastAnswer.Text, "Next: Node.js") {
+		t.Errorf("asking again should replace the stale answer: %+v", u.LastAnswer)
+	}
+}
+
+func TestEmptyPathExplainsRemovedGaps(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t, mentorpkg.Offline{})
+	u, _ := s.CreateUser(ctx, "Ada")
+	u, _ = s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{golang}})
+	u, _ = s.RemoveGap(ctx, u.ID, golang)
+	ans, err := s.Ask(ctx, u.ID, "what next?")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(ans.Text, "you removed Golang") || strings.Contains(ans.Text, "already have every skill") {
+		t.Errorf("answer for a path emptied by hand = %q", ans.Text)
+	}
+}
+
+// TestConcurrentUse runs edits, tailoring and questions at once. Every edit must be applied
+// exactly once (no lost updates), and with -race the run must be clean.
+func TestConcurrentUse(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t, fakeAdvisor{tailor: reverseLeaves, ask: func(context.Context, mentorpkg.Request, string) (string, error) {
+		return "keep going", nil
+	}})
+	u, _ := s.CreateUser(ctx, "Ada")
+	u, _ = s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{nextJS}})
+	start := u.Revision
+
+	const rounds = 20
+	var wg sync.WaitGroup
+	for i := range rounds {
+		wg.Add(3)
+		go func() {
+			defer wg.Done()
+			if _, err := s.SetStepDone(ctx, u.ID, javaScript, i%2 == 0); err != nil {
+				t.Error(err)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			if _, err := s.Tailor(ctx, u.ID); err != nil {
+				t.Error(err)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			if _, err := s.Ask(ctx, u.ID, "next?"); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+
+	got, err := s.User(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each call above saves exactly one revision.
+	if want := start + 3*rounds; got.Revision != want {
+		t.Errorf("revision = %d, want %d: some updates were lost", got.Revision, want)
+	}
+	if got.Path == nil || len(got.Path.Steps) != 3 {
+		t.Errorf("path damaged by concurrent use: %+v", got.Path)
 	}
 }

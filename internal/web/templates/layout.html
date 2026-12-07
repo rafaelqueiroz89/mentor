@@ -3,23 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>{{.Title}}</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
   <header class="top">
     <a class="brand" href="/">Mentor</a>
     <span class="mode" title="How Mentor's LLM is configured">LLM: {{.Mode}}</span>
   </header>
-  <main>{{template "content" .}}</main>
-  <script>
-    // Mentor calls can take a few seconds: show it instead of a frozen page.
-    document.querySelectorAll("form[data-busy]").forEach(function (f) {
-      f.addEventListener("submit", function () {
-        var b = f.querySelector("button");
-        if (b) { b.disabled = true; b.textContent = f.dataset.busy; }
-      });
-    });
-  </script>
+  <main id="main" tabindex="-1">
+    {{if .Err}}<p class="banner error" role="alert">{{.Err}}</p>{{end}}
+    {{template "content" .}}
+  </main>
 </body>
 </html>{{end}}
+
+{{/* skillOptions renders the skill graph as <option>s; .Selected is a skill id or 0. */}}
+{{define "skillOptions"}}{{$sel := .Selected}}{{range .Skills}}<option value="{{.ID}}"{{if eq $sel .ID}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}

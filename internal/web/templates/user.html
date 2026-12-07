@@ -1,61 +1,73 @@
 {{define "content"}}
 {{$id := .User.ID}}
 <h1>{{.User.Name}}</h1>
-{{if .Err}}<p class="banner error">{{.Err}}</p>{{end}}
 
 <div class="grid">
-<section class="card" id="profile">
-  <h2>1. Skill profile</h2>
+<section class="card" id="profile" aria-labelledby="profile-h">
+  <h2 id="profile-h">1. Skill profile</h2>
   {{if .Skills}}
+  <div class="scroll">
   <table>
-    <thead><tr><th>Skill</th><th>Level</th><th>Years</th><th></th></tr></thead>
+    <caption class="sr-only">Skills you already have</caption>
+    <thead><tr><th scope="col">Skill</th><th scope="col">Level</th><th scope="col">Years</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     {{range .Skills}}
-      <tr><td>{{.Name}}</td><td>{{.Level}}</td><td>{{.Years}}</td>
-        <td><form method="post" action="/u/{{$id}}/skills/{{.ID}}/delete"><button class="link">remove</button></form></td></tr>
+      <tr><th scope="row">{{.Name}}</th><td>{{.Level}}</td><td>{{.Years}}</td>
+        <td><form method="post" action="/u/{{$id}}/skills/{{.ID}}/delete">
+          <button class="link" aria-label="Remove {{.Name}} from your skills">remove</button></form></td></tr>
     {{end}}
     </tbody>
   </table>
+  </div>
   {{else}}<p class="muted">No skills yet. Add what you already know.</p>{{end}}
   <form method="post" action="/u/{{$id}}/skills" class="row">
-    <select name="skill_id" required>
+    <label for="sk-skill" class="sr-only">Skill</label>
+    <select id="sk-skill" name="skill_id" required>
       <option value="">Skill...</option>
-      {{range .AllSkills}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+      {{template "skillOptions" (options .AllSkills 0)}}
     </select>
-    <select name="level">{{range .Levels}}<option value="{{.}}">{{.}}</option>{{end}}</select>
-    <input name="years" type="number" min="0" max="60" step="0.5" value="1" class="narrow" title="Years of experience">
+    <label for="sk-level" class="sr-only">Level</label>
+    <select id="sk-level" name="level">{{range .Levels}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+    <label for="sk-years" class="sr-only">Years of experience</label>
+    <input id="sk-years" name="years" type="number" min="0" max="60" step="0.5" value="1" class="narrow" inputmode="decimal">
     <button>Add / update</button>
   </form>
 
   <h3 id="goal">Goal: {{if .User.Goal.Kind}}<span class="goal">{{.GoalTitle}}</span>{{else}}<span class="muted">not set</span>{{end}}</h3>
   <form method="post" action="/u/{{$id}}/goal" class="row">
     <input type="hidden" name="kind" value="role">
-    <select name="target">
-      {{range .Roles}}<option value="{{.Key}}" {{if and (eq $.User.Goal.Kind "role") (eq $.User.Goal.Target .Key)}}selected{{end}}>{{.Title}}</option>{{end}}
+    <label for="goal-role" class="sr-only">Role</label>
+    <select id="goal-role" name="target">
+      {{range .Roles}}<option value="{{.Key}}"{{if and (eq $.User.Goal.Kind "role") (eq $.User.Goal.Target .Key)}} selected{{end}}>{{.Title}}</option>{{end}}
     </select>
     <button>Aim for role</button>
   </form>
   <form method="post" action="/u/{{$id}}/goal" class="row">
     <input type="hidden" name="kind" value="stack">
-    <select name="skill_id" required>
+    <label for="goal-stack" class="sr-only">Stack</label>
+    <select id="goal-stack" name="skill_id" required>
       <option value="">New stack...</option>
-      {{range .AllSkills}}<option value="{{.ID}}" {{if eq $.GoalSkill .ID}}selected{{end}}>{{.Name}}</option>{{end}}
+      {{template "skillOptions" (options .AllSkills .GoalSkill)}}
     </select>
     <button>Aim for stack</button>
   </form>
   <form method="post" action="/u/{{$id}}/goal" class="row">
     <input type="hidden" name="kind" value="project">
-    <input name="target" placeholder="Project, e.g. CLI tool" required maxlength="80">
-    <select name="skill_id" multiple size="3" required title="Ctrl+click to pick several">
-      {{range .AllSkills}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+    <label for="goal-project" class="sr-only">Project</label>
+    <input id="goal-project" name="target" placeholder="Project, e.g. CLI tool" required maxlength="80">
+    <label for="goal-project-skills" class="sr-only">Skills the project needs (pick several)</label>
+    <select id="goal-project-skills" name="skill_id" multiple size="3" required aria-describedby="multi-hint">
+      {{template "skillOptions" (options .AllSkills 0)}}
     </select>
+    <span id="multi-hint" class="muted small">Ctrl or Cmd + click to pick several.</span>
     <button>Aim for project</button>
   </form>
 </section>
 
-<section class="card" id="gaps">
-  <h2>2. Gap analysis</h2>
+<section class="card" id="gaps" aria-labelledby="gaps-h">
+  <h2 id="gaps-h">2. Gap analysis</h2>
   {{if not .User.Goal.Kind}}<p class="muted">Set a goal to see what is missing.</p>
+  {{else if and (not .Gaps) .Removed}}<p class="muted">No gaps left, because you removed the rest. Restore one below or add a skill.</p>
   {{else if not .Gaps}}<p class="muted">No gaps: you already have every skill this goal needs.</p>
   {{else}}
   <ul class="list">
@@ -64,16 +76,24 @@
       <strong>{{.Name}}</strong>
       <span class="tag {{.Origin}}">{{.Origin}}</span>{{if .Partial}}<span class="tag partial">started</span>{{end}}
       <span class="muted">for {{.For}}</span>
-      <form method="post" action="/u/{{$id}}/gaps/{{.SkillID}}/delete" class="inline"><button class="link">remove</button></form>
+      <form method="post" action="/u/{{$id}}/gaps/{{.SkillID}}/delete" class="inline">
+        <button class="link" aria-label="Remove {{.Name}} from the gaps">remove</button></form>
     </li>
     {{end}}
   </ul>
   {{end}}
+  {{if .Removed}}
+  <div class="muted small removed">Removed by you:
+    {{range .Removed}}<form method="post" action="/u/{{$id}}/gaps" class="inline">
+      <input type="hidden" name="skill_id" value="{{.ID}}">
+      <button class="link" aria-label="Restore {{.Name}} to the gaps">{{.Name}} (restore)</button></form> {{end}}</div>
+  {{end}}
   {{if .User.Goal.Kind}}
   <form method="post" action="/u/{{$id}}/gaps" class="row">
-    <select name="skill_id" required>
+    <label for="gap-skill" class="sr-only">Skill to learn</label>
+    <select id="gap-skill" name="skill_id" required>
       <option value="">Add a skill to learn...</option>
-      {{range .AllSkills}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+      {{template "skillOptions" (options .AllSkills 0)}}
     </select>
     <button>Add gap</button>
   </form>
@@ -82,44 +102,46 @@
 </div>
 
 {{with .User.Path}}
-<section class="card" id="path">
+<section class="card" id="path" aria-labelledby="path-h">
   <div class="row spread">
-    <h2>3. Learning path <span class="muted small">v{{.Version}}, {{if eq .Source "mentor"}}tailored by Mentor{{else}}from the skill graph{{end}}</span></h2>
+    <h2 id="path-h">3. Learning path <span class="muted small">v{{.Version}}, {{if eq .Source "mentor"}}tailored by Mentor{{else}}from the skill graph{{end}}</span></h2>
     <form method="post" action="/u/{{$id}}/tailor" data-busy="Mentor is thinking...">
       <button class="primary">{{if eq .Source "mentor"}}Re-tailor with Mentor{{else}}Tailor with Mentor{{end}}</button>
     </form>
   </div>
 
   {{with .Mentor}}
-    {{if .OK}}<p class="banner ok">{{.Notice}}</p>
-    {{else if eq .Reason "stale"}}<p class="banner info">{{.Notice}}</p>
-    {{else}}<p class="banner warn"><strong>Fallback:</strong> {{.Notice}}. You are seeing the deterministic path from the skill graph. <span class="muted">[{{.Reason}} at {{ago .At}}]</span></p>{{end}}
+    {{if .OK}}<p class="banner ok" role="status">{{.Notice}}</p>
+    {{else if eq .Reason "stale"}}<p class="banner info" role="status">{{.Notice}}</p>
+    {{else}}<p class="banner warn" role="status"><strong>Fallback:</strong> {{.Notice}}. You are seeing the deterministic path from the skill graph.
+      <span class="muted">[{{.Reason}} at <time datetime="{{iso .At}}">{{clock .At}}</time>]</span></p>{{end}}
   {{end}}
   {{if .Summary}}<p class="summary">{{.Summary}}</p>{{end}}
 
   {{with .LastChange}}{{if or .Added .Removed .KeptDone}}
   <p class="change">Path recomputed because {{.Cause}}.
-    {{if .Added}}<span class="add">+ {{join .Added}}</span>{{end}}
-    {{if .Removed}}<span class="rem">- {{join .Removed}}</span>{{end}}
+    {{if .Added}}<span class="add">added: {{join .Added}}</span>{{end}}
+    {{if .Removed}}<span class="rem">removed: {{join .Removed}}</span>{{end}}
     {{if .KeptDone}}<span class="kept">kept done: {{join .KeptDone}}</span>{{end}}</p>
   {{end}}{{end}}
 
   {{$p := $.Progress}}
-  <div class="progress"><div style="width: {{pct $p.Done $p.Total}}%"></div></div>
+  <label for="progress" class="sr-only">Path progress</label>
+  <progress id="progress" max="{{$p.Total}}" value="{{$p.Done}}">{{pct $p.Done $p.Total}}%</progress>
   <p class="muted">{{$p.Done}} of {{$p.Total}} steps done, about {{$p.HoursLeft}}h left.
     {{if $p.Complete}}<strong>Path complete.</strong>{{else if $p.Next}}Next: <strong>{{$p.Next.Name}}</strong>.{{end}}</p>
 
   {{if $.Steps}}
   <ol class="steps">
     {{range $.Steps}}
-    <li class="{{if .Done}}done{{end}} {{if .IsNext}}next{{end}}">
+    <li class="{{if .Done}}done{{end}}{{if .IsNext}} next{{end}}"{{if .IsNext}} aria-current="step"{{end}}>
       <form method="post" action="/u/{{$id}}/steps/{{.SkillID}}/toggle" class="inline">
         <input type="hidden" name="done" value="{{if .Done}}false{{else}}true{{end}}">
-        <button class="check" title="{{if .Done}}Mark not done{{else}}Mark done{{end}}">{{if .Done}}&#10003;{{else}}&nbsp;{{end}}</button>
+        <button class="check" aria-pressed="{{.Done}}" aria-label="{{.Name}} done">{{if .Done}}&#10003;{{end}}</button>
       </form>
       <div>
-        <div><strong>{{.Name}}</strong> <span class="hours">{{.Hours}}h</span>{{if .IsNext}} <span class="tag next">next</span>{{end}}</div>
-        {{if .MentorNote}}<div class="note">Mentor: {{.MentorNote}}</div>{{end}}
+        <div><strong>{{.Index}}. {{.Name}}</strong> <span class="hours">{{.Hours}}h</span>{{if .IsNext}} <span class="tag next">next</span>{{end}}</div>
+        {{if .MentorNote}}<div class="note"><span class="sr-only">Mentor's note: </span>{{.MentorNote}}</div>{{end}}
         <div class="muted small">{{.Reason}}</div>
       </div>
     </li>
@@ -129,18 +151,20 @@
 </section>
 {{end}}
 
-<section class="card" id="ask">
-  <h2>Ask Mentor</h2>
+<section class="card" id="ask" aria-labelledby="ask-h">
+  <h2 id="ask-h">Ask Mentor</h2>
   <form method="post" action="/u/{{$id}}/ask" class="row" data-busy="Mentor is thinking...">
-    <input name="question" placeholder="What should I do next? What can I skip?" maxlength="500" required class="wide">
+    <label for="question" class="sr-only">Your question</label>
+    <input id="question" name="question" placeholder="What should I do next? What can I skip?" maxlength="500" required class="wide">
     <button class="primary">Ask</button>
   </form>
   {{with .User.LastAnswer}}
-  <div class="answer">
+  <div class="answer" aria-live="polite">
     <p class="muted small">Q: {{.Question}}</p>
-    {{if .Notice}}<p class="banner warn"><strong>Fallback:</strong> {{.Notice}}</p>{{end}}
-    <p>{{.Text}}</p>
-    <p class="muted small">{{if eq .Source "mentor"}}Answered by Mentor{{else}}Answered from your path (no LLM){{end}} at {{ago .At}}</p>
+    {{if .Stale}}<p class="banner info" role="status">Your profile or path changed after this answer. Ask again for an up-to-date answer.</p>{{end}}
+    {{if .Notice}}<p class="banner warn" role="status"><strong>Fallback:</strong> {{.Notice}}</p>{{end}}
+    <p class="answer-text">{{.Text}}</p>
+    <p class="muted small">{{if eq .Source "mentor"}}Answered by Mentor{{else}}Answered from your path (no LLM){{end}} at <time datetime="{{iso .At}}">{{clock .At}}</time></p>
   </div>
   {{end}}
   <p class="muted small">Mentor calls time out after {{.Timeout}}.</p>

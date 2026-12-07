@@ -3,7 +3,6 @@ package web
 import (
 	"fmt"
 	"net/http"
-	"strconv"
 
 	"github.com/rafaelqueiroz89/mentor/internal/app"
 	"github.com/rafaelqueiroz89/mentor/internal/plan"
@@ -38,23 +37,15 @@ func (s *Server) view(u profile.User) userView {
 	if gaps == nil {
 		gaps = []plan.Gap{}
 	}
-	return userView{User: u, GoalTitle: s.svc.Planner().GoalTitle(u.Goal), Gaps: gaps, Progress: app.ProgressOf(u)}
-}
-
-func skillIDParam(r *http.Request) (int, error) {
-	id, err := strconv.Atoi(r.PathValue("skillID"))
-	if err != nil || id <= 0 {
-		return 0, fmt.Errorf("%w: skill id %q is not a positive integer", errBadRequest, r.PathValue("skillID"))
-	}
-	return id, nil
+	return userView{User: u, GoalTitle: s.svc.GoalTitle(u.Goal), Gaps: gaps, Progress: app.ProgressOf(u)}
 }
 
 func (s *Server) apiSkills(http.ResponseWriter, *http.Request) (int, any, error) {
-	return http.StatusOK, s.svc.Planner().Graph().All(), nil
+	return http.StatusOK, s.svc.Skills(), nil
 }
 
 func (s *Server) apiRoles(http.ResponseWriter, *http.Request) (int, any, error) {
-	return http.StatusOK, s.svc.Planner().Roles(), nil
+	return http.StatusOK, s.svc.Roles(), nil
 }
 
 func (s *Server) apiUsers(_ http.ResponseWriter, r *http.Request) (int, any, error) {

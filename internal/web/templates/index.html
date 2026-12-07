@@ -1,18 +1,18 @@
 {{define "content"}}
-<section class="card">
-  <h1>Learning paths beyond your stack</h1>
+<section class="card" aria-labelledby="intro">
+  <h1 id="intro">Learning paths beyond your stack</h1>
   <p class="muted">Tell Mentor what you know and where you want to go. It finds the gaps in the skill
     graph, builds an ordered path with time estimates, and uses Claude to tailor it to you.</p>
-  {{if .Err}}<p class="banner error">{{.Err}}</p>{{end}}
   <form method="post" action="/users" class="row">
-    <input name="name" placeholder="Your name" required maxlength="80" autofocus>
+    <label for="name" class="sr-only">Your name</label>
+    <input id="name" name="name" placeholder="Your name" required maxlength="80" autocomplete="name" autofocus>
     <button>Create profile</button>
   </form>
 </section>
 
 {{if .Users}}
-<section class="card">
-  <h2>Profiles</h2>
+<section class="card" aria-labelledby="profiles">
+  <h2 id="profiles">Profiles</h2>
   <ul class="list">
     {{range .Users}}
     <li><a href="/u/{{.ID}}">{{.Name}}</a>

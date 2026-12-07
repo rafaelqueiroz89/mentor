@@ -58,13 +58,21 @@ func New(g *skills.Graph) (*Planner, error) {
 // Graph returns the skill graph the planner uses.
 func (p *Planner) Graph() *skills.Graph { return p.graph }
 
-// Roles returns the role catalog.
-func (p *Planner) Roles() []Role { return slices.Clone(p.roles) }
+// Roles returns a deep copy of the role catalog, so callers cannot change the planner.
+func (p *Planner) Roles() []Role {
+	out := make([]Role, len(p.roles))
+	for i, r := range p.roles {
+		r.SkillIDs = slices.Clone(r.SkillIDs)
+		out[i] = r
+	}
+	return out
+}
 
 // Role looks up a role by key.
 func (p *Planner) Role(key string) (Role, bool) {
 	for _, r := range p.roles {
 		if r.Key == key {
+			r.SkillIDs = slices.Clone(r.SkillIDs)
 			return r, true
 		}
 	}
