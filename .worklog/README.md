@@ -135,8 +135,8 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 ## Anything else
 
 - Every meaningful change was reviewed by Claude and Codex independently, then reconciled in a
-  consensus round (`/myskills-review`). The two rounds found 20 issues, all fixed in `5085f74`
-  and `5e803d6`; the notable ones were a hook that echoed the secret it blocked, explicit goal
+  consensus round (`/myskills-review`). The two rounds raised 23 items; 22 were fixed in `5085f74`
+  and `5e803d6`, one (a listing of the public CSS folder) was left as is; the notable ones were a hook that echoed the secret it blocked, explicit goal
   skills lost when also a prerequisite, and stale LLM answers saved after the path changed.
 - Limits: one process and one JSON file; no login (local tool, loopback only); hour estimates
   are coarse by design and the LLM refines them.
