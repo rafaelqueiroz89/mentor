@@ -1,7 +1,123 @@
 # Mentor
 
-A learning-path service for the Proxify "Go beyond your stack" hackathon. Built in **Go**.
+Learning paths for developers moving into a new stack. Built in **Go** (1.22+ standard library,
+tested on Go 1.27) for the Proxify "Go beyond your stack" hackathon. The brief is in
+[CHALLENGE.md](CHALLENGE.md); the decisions behind the build are in [.worklog/README.md](.worklog/README.md).
 
-Status: setup. Run instructions follow as the service is built.
+You tell Mentor what you know (skills, levels, years) and where you want to go (a role, a stack
+or a project). It finds the gaps in the skill graph, orders them into a path with time estimates,
+tracks your progress, and uses Claude to tailor the path to you: what you can skim because you
+already know it from another language, and what is really new. When the LLM is missing, slow,
+down or wrong, Mentor keeps working on the deterministic path and says why.
 
-The challenge brief is in [CHALLENGE.md](CHALLENGE.md).
+## The five capabilities
+
+| Capability | Where |
+|---|---|
+| Skill profile: skills, level, years, goal | UI section 1; `PUT /api/users/{id}/skills`, `PUT /api/users/{id}/goal` |
+| Gap analysis from `skills.json` (`parent_id`), add/remove skills | UI section 2; `GET/POST /api/users/{id}/gaps`, `DELETE /api/users/{id}/gaps/{skillID}` |
+| Learning path with time estimates and the reason for each | UI section 3; `GET /api/users/{id}/path` |
+| Progress: mark done, what's next, recompute on change | step checkboxes, "Path recomputed because..." line; `PUT/DELETE .../path/steps/{skillID}/done`, `GET .../next` |
+| Agent feature: Mentor (Claude) tailors the path and answers questions | "Tailor with Mentor", "Ask Mentor"; `POST .../path/tailor`, `POST .../ask` |
+
+## Run it locally
+
+Requirements: Go 1.22 or newer. No database, no other services.
+
+```powershell
+git clone https://github.com/rafaelqueiroz89/mentor.git
+cd mentor
+$env:ANTHROPIC_API_KEY = "<your key>"   # optional: without it Mentor runs offline
+go run ./cmd/mentor
+```
+
+On macOS or Linux: `export ANTHROPIC_API_KEY=...` then `go run ./cmd/mentor`.
+
+Open <http://localhost:8080>, create a profile, add a few skills, pick a goal, then press
+**Tailor with Mentor**. Data is saved to `data/mentor.json` (git-ignored).
+
+### Configuration
+
+Every flag has an environment variable; flags win.
+
+| Flag | Environment | Default | Meaning |
+|---|---|---|---|
+| `-addr` | `MENTOR_ADDR` | `:8080` | listen address |
+| `-data` | `MENTOR_DATA` | `data/mentor.json` | data file |
+| `-model` | `MENTOR_MODEL` | `claude-opus-5-5` | Claude model |
+| `-timeout` | `MENTOR_LLM_TIMEOUT` | `20s` | deadline for one Mentor call, retries included |
+| `-fault` | `MENTOR_FAULT` | (none) | inject a Mentor failure: `timeout`, `error` or `invalid` |
+| | `ANTHROPIC_API_KEY` | (none) | Claude API key, read from the environment only |
+
+### Seeing the fallback
+
+Mentor never turns an LLM problem into an error page. Each case keeps the graph-based path and
+shows a banner naming the reason (the API returns the same in `path.mentor`):
+
+```powershell
+Remove-Item Env:ANTHROPIC_API_KEY; go run ./cmd/mentor   # disabled: no key
+go run ./cmd/mentor -timeout 1ms                          # timeout (with a key set)
+go run ./cmd/mentor -fault error                          # API outage (HTTP 529)
+go run ./cmd/mentor -fault invalid                        # answer fails validation
+```
+
+What Claude is allowed to do is narrow on purpose: reorder the given steps (prerequisites must
+stay first), re-estimate hours (1-200) and add a short note. Missing, invented or duplicated
+skills, a broken order or oversized text are rejected and the deterministic path is kept. "Ask
+Mentor" falls back to an answer built from your path (next step, progress, what follows).
+
+## API examples
+
+```bash
+curl -s -X POST localhost:8080/api/users -d '{"name":"Ada"}'          # -> {"id":"...", ...}
+ID=<id from above>
+curl -s -X PUT localhost:8080/api/users/$ID/skills \
+  -d '[{"skill_id":91,"level":"expert","years":10},{"skill_id":68,"level":"advanced","years":8}]'
+curl -s -X PUT localhost:8080/api/users/$ID/goal -d '{"kind":"role","target":"go-backend"}'
+curl -s localhost:8080/api/users/$ID/gaps
+curl -s -X POST localhost:8080/api/users/$ID/path/tailor               # Mentor, or fallback + reason
+curl -s -X PUT localhost:8080/api/users/$ID/path/steps/52/done         # Golang done
+curl -s localhost:8080/api/users/$ID/next
+curl -s -X POST localhost:8080/api/users/$ID/ask -d '{"question":"What can I skip?"}'
+```
+
+Goals: `{"kind":"role","target":"<key>"}` (keys from `GET /api/roles`),
+`{"kind":"stack","skill_ids":[52]}` or `{"kind":"project","target":"CLI tool","skill_ids":[52,377]}`.
+Skill ids come from `GET /api/skills`. Errors are JSON `{"error":"..."}` with status 400 or 404.
+
+## Tests
+
+```powershell
+go vet ./...
+go test ./...
+bash .claude/hooks/secret-scan_test.sh   # the pre-commit secret hook never echoes secrets
+```
+
+Table-driven tests cover the graph, gap rules, estimates, recompute, the JSON store (including
+rollback on a failed write), Mentor's validation, a fake Claude server (success, invalid JSON,
+wrong order, refusal, truncation, HTTP error, timeout), every fallback reason through the app
+layer, races between Mentor calls and edits, and the HTTP API and UI through `httptest`.
+
+## How it is built
+
+```
+cmd/mentor            flags + env, wiring, graceful shutdown
+skills.go             embeds skills.json
+internal/skills       graph: lookup, ancestors via parent_id, siblings, children
+internal/profile      domain types (User, Goal, Path, Step)
+internal/plan         gap analysis, path order, estimates, recompute (pure functions)
+internal/store        JSON file store: mutex, temp file + rename
+internal/mentor       Advisor interface, Claude client (official Go SDK), validation, fault injection
+internal/app          use cases; calls Mentor with a deadline and falls back
+internal/web          REST API + html/template UI on net/http method/path routing
+```
+
+Only one dependency outside the standard library: `github.com/anthropics/anthropic-sdk-go`.
+Logs go to stderr through `log/slog`. API keys are never logged or stored.
+
+## Agent setup
+
+Built with Claude Code. The agent configuration is committed: [CLAUDE.md](CLAUDE.md) (project
+rules), [.claude/settings.json](.claude/settings.json) (permissions, a gofmt hook after edits and a
+pre-commit secret scan in [.claude/hooks](.claude/hooks)). Every meaningful change was reviewed by
+Claude and Codex independently before pushing; see the decision log.
