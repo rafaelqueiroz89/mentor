@@ -123,3 +123,22 @@ func TestListIsOrderedAndConcurrentSavesAreSafe(t *testing.T) {
 		}
 	}
 }
+
+func TestSaveRollsBackWhenTheFileCannotBeWritten(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "m.json")
+	s, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A directory where the data file should be makes the final rename fail.
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(ctx, profile.User{ID: "u1"}); err == nil {
+		t.Fatal("Save succeeded although the file could not be replaced")
+	}
+	if _, err := s.Get(ctx, "u1"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("failed Save left the user in memory: %v", err)
+	}
+}

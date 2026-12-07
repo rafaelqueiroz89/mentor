@@ -41,10 +41,18 @@ func ParseFault(s string) (Fault, error) {
 }
 
 // Faulty wraps an Advisor and injects a failure, so the fallback can be shown on demand
-// (MENTOR_FAULT=timeout) without unplugging the network.
+// (MENTOR_FAULT=timeout) without unplugging the network. With no fault it delegates to Next,
+// or behaves like Offline when Next is nil.
 type Faulty struct {
 	Next  Advisor
 	Fault Fault
+}
+
+func (f Faulty) next() Advisor {
+	if f.Next == nil {
+		return Offline{}
+	}
+	return f.Next
 }
 
 // Tailor injects the configured fault, or delegates when there is none.
@@ -66,7 +74,7 @@ func (f Faulty) Tailor(ctx context.Context, req Request) (Tailoring, error) {
 		}
 		return t, nil
 	}
-	return f.Next.Tailor(ctx, req)
+	return f.next().Tailor(ctx, req)
 }
 
 // Ask injects the configured fault, or delegates when there is none.
@@ -80,5 +88,5 @@ func (f Faulty) Ask(ctx context.Context, req Request, q string) (string, error) 
 	case FaultInvalid:
 		return "", fmt.Errorf("ask (injected): %w: empty answer", ErrInvalidOutput)
 	}
-	return f.Next.Ask(ctx, req, q)
+	return f.next().Ask(ctx, req, q)
 }

@@ -100,6 +100,9 @@ func (s *Service) Tailor(ctx context.Context, id string) (profile.User, error) {
 			return "", nil // the goal was cleared meanwhile; nothing to tailor
 		}
 		if cur.Path.Version != version {
+			if cur.Path.Mentor != nil && cur.Path.Mentor.OK {
+				return "", nil // a newer tailoring already landed; keep its status
+			}
 			cur.Path.Mentor = &profile.MentorStatus{Reason: "stale", At: s.cfg.Now(),
 				Notice: "The path changed while Mentor was thinking, so its answer was discarded. Ask again."}
 			return "", nil
@@ -150,13 +153,20 @@ func (s *Service) Ask(ctx context.Context, id, question string) (profile.Answer,
 	text, askErr := s.advisor.Ask(callCtx, s.request(u), question)
 	s.log.Info("mentor ask", "user", id, "ok", askErr == nil, "reason", reasonOf(askErr))
 
-	ans := profile.Answer{Question: question, Text: text, Source: profile.SourceMentor, At: s.cfg.Now()}
-	if askErr != nil {
-		ans.Text = s.fallbackAnswer(u)
-		ans.Source = profile.SourceGraph
-		ans.Notice = s.fallbackStatus(askErr).Notice + ". This answer comes from your path data."
-	}
+	// The answer is checked against the user as it is now, under the lock: if anything changed
+	// during the call, the model answered about a profile or path that no longer exists.
+	var ans profile.Answer
 	_, err = s.update(ctx, id, func(cur *profile.User) (string, error) {
+		ans = profile.Answer{Question: question, Text: text, Source: profile.SourceMentor, At: s.cfg.Now()}
+		switch {
+		case askErr != nil:
+			ans.Notice = s.fallbackStatus(askErr).Notice + ". This answer comes from your path data."
+		case cur.Revision != u.Revision:
+			ans.Notice = "Your profile or path changed while Mentor was thinking, so its answer was discarded. This answer comes from your current path."
+		}
+		if ans.Notice != "" {
+			ans.Text, ans.Source = s.fallbackAnswer(*cur), profile.SourceGraph
+		}
 		cur.LastAnswer = &ans
 		return "", nil
 	})

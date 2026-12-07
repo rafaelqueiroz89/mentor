@@ -228,6 +228,7 @@ type User struct {
 	Goal        Goal        `json:"goal"`
 	AddedGaps   []int       `json:"added_gaps,omitempty"`   // skills the user added to the gap list
 	RemovedGaps []int       `json:"removed_gaps,omitempty"` // goal skills the user chose to drop
+	Revision    int         `json:"revision"`               // bumped on every change; detects stale LLM answers
 	Path        *Path       `json:"path,omitempty"`
 	LastAnswer  *Answer     `json:"last_answer,omitempty"`
 	CreatedAt   time.Time   `json:"created_at"`

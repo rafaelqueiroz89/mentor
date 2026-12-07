@@ -275,3 +275,10 @@ func TestOfflineAndFaulty(t *testing.T) {
 		t.Error("ParseFault(explode) succeeded")
 	}
 }
+
+func TestFaultyWithoutNextActsOffline(t *testing.T) {
+	_, err := mentor.Faulty{}.Tailor(context.Background(), mentor.Request{})
+	if mentor.Classify(err) != mentor.ReasonDisabled {
+		t.Errorf("Faulty{} error = %v, want disabled", err)
+	}
+}

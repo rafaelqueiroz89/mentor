@@ -28,7 +28,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Why:** 1.22 routing covers everything a router gave me; fewer dependencies to review; pure
   packages make table-driven tests trivial. Trade-off: a bit more hand-written JSON plumbing.
 - **Agent's role:** I asked for a plan first and approved the package layout before any code.
-- **Commits:**
+- **Commits:** `6e14f14`, `d1ae410`
 - **Looking back:**
 
 ### D2. JSON file storage behind a small interface
@@ -46,7 +46,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   no gain here. Trade-off: whole-file rewrites and one process only, fine at this scale; the
   interface keeps a SQLite swap local to one package.
 - **Agent's role:** the agent weighed both in its plan and recommended JSON; I approved the plan.
-- **Commits:**
+- **Commits:** `6e14f14`, `de80573`
 - **Looking back:**
 
 ### D3. Deterministic gaps and estimates from the graph alone
@@ -68,7 +68,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   which is exactly the gap the LLM fills (D5).
 - **Agent's role:** the agent drafted the rules and the per-step explanation text so the
   demo can show why an estimate is low; I approved them as part of the plan.
-- **Commits:**
+- **Commits:** `0351cb4`
 - **Looking back:**
 
 ### D4. Official Anthropic Go SDK instead of hand-rolled HTTP
@@ -84,7 +84,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   errors, so swapping it for raw HTTP later touches one file.
 - **Agent's role:** the agent recommended the SDK and offered raw HTTP as the alternative; I
   approved the SDK.
-- **Commits:**
+- **Commits:** `5f613b1`
 - **Looking back:**
 
 ### D5. The LLM may only reorder and annotate; everything else falls back
@@ -107,5 +107,5 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Agent's role:** the agent proposed the contract and the fault injector; tests drive a fake
   Messages API through success, invalid JSON, wrong order, refusal, truncation, HTTP error and
   timeout.
-- **Commits:**
+- **Commits:** `5f613b1`, `1cc4c4f`
 - **Looking back:**

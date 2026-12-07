@@ -50,6 +50,25 @@ func (p *Planner) Gaps(u profile.User) []Gap {
 	if u.Goal.IsZero() {
 		return nil
 	}
+	goalTitle := p.GoalTitle(u.Goal)
+
+	// Explicit requirements (goal skills, then hand-added ones) are known up front, so a skill
+	// that is also some other skill's prerequisite keeps its explicit origin and coverage rule
+	// whichever way round it is reached.
+	type req struct {
+		origin  Origin
+		forWhat string
+	}
+	explicit := map[int]req{}
+	for _, id := range p.GoalSkills(u.Goal) {
+		explicit[id] = req{OriginGoal, goalTitle}
+	}
+	for _, id := range u.AddedGaps {
+		if _, ok := explicit[id]; !ok {
+			explicit[id] = req{OriginAdded, "your own list"}
+		}
+	}
+
 	var (
 		out  []Gap
 		seen = map[int]bool{}
@@ -59,6 +78,9 @@ func (p *Planner) Gaps(u profile.User) []Gap {
 			return
 		}
 		seen[id] = true
+		if r, ok := explicit[id]; ok {
+			origin, forWhat = r.origin, r.forWhat
+		}
 		if p.covered(&u, id, origin) {
 			return
 		}
@@ -82,7 +104,6 @@ func (p *Planner) Gaps(u profile.User) []Gap {
 		add(id, origin, forWhat)
 	}
 
-	goalTitle := p.GoalTitle(u.Goal)
 	for _, id := range p.GoalSkills(u.Goal) {
 		withPrereqs(id, OriginGoal, goalTitle)
 	}

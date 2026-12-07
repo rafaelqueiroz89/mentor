@@ -294,3 +294,85 @@ func TestErrors(t *testing.T) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+func TestAskDiscardsAnswerWhenPathChangesMeanwhile(t *testing.T) {
+	ctx := context.Background()
+	var s *app.Service
+	var userID string
+	s = newService(t, fakeAdvisor{ask: func(context.Context, mentorpkg.Request, string) (string, error) {
+		// While Mentor "thinks", the user finishes the step the answer is about.
+		if _, err := s.SetStepDone(ctx, userID, javaScript, true); err != nil {
+			t.Error(err)
+		}
+		return "Start with JavaScript.", nil
+	}})
+	u, _ := s.CreateUser(ctx, "Ada")
+	userID = u.ID
+	if _, err := s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{nextJS}}); err != nil {
+		t.Fatal(err)
+	}
+
+	ans, err := s.Ask(ctx, u.ID, "what next?")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ans.Source != profile.SourceGraph || !strings.HasPrefix(ans.Text, "Next: Node.js") || !strings.Contains(ans.Notice, "changed while Mentor was thinking") {
+		t.Errorf("stale answer kept: %+v", ans)
+	}
+}
+
+func TestStaleTailorKeepsNewerSuccess(t *testing.T) {
+	ctx := context.Background()
+	var s *app.Service
+	var userID string
+	calls := 0
+	s = newService(t, fakeAdvisor{tailor: func(c context.Context, req mentorpkg.Request) (mentorpkg.Tailoring, error) {
+		calls++
+		if calls == 1 { // a second tailoring finishes while the first is still running
+			if _, err := s.Tailor(ctx, userID); err != nil {
+				t.Error(err)
+			}
+		}
+		return reverseLeaves(c, req)
+	}})
+	u, _ := s.CreateUser(ctx, "Ada")
+	userID = u.ID
+	s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{nextJS}})
+
+	u, err := s.Tailor(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Path.Source != profile.SourceMentor || u.Path.Mentor == nil || !u.Path.Mentor.OK {
+		t.Errorf("newer successful tailoring was overwritten: %s %+v", u.Path.Source, u.Path.Mentor)
+	}
+}
+
+func TestGapEdits(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t, mentorpkg.Offline{})
+	u, _ := s.CreateUser(ctx, "Ada")
+	s.UpsertSkill(ctx, u.ID, profile.UserSkill{SkillID: cSharp, Level: profile.Advanced, Years: 5})
+	s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{golang}})
+
+	if _, err := s.AddGap(ctx, u.ID, cSharp); !errors.Is(err, profile.ErrInvalid) {
+		t.Errorf("adding a known skill: err = %v, want ErrInvalid", err)
+	}
+
+	// A hand-added skill that the new goal also asks for must still be removable.
+	s.AddGap(ctx, u.ID, graphQL)
+	s.SetGoal(ctx, u.ID, profile.Goal{Kind: profile.GoalStack, SkillIDs: []int{graphQL}})
+	u, err := s.RemoveGap(ctx, u.ID, graphQL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stepIDs(u.Path); len(got) != 0 {
+		t.Errorf("GraphQL still on the path after removal: %v", got)
+	}
+
+	// Adding it back undoes the removal.
+	u, _ = s.AddGap(ctx, u.ID, graphQL)
+	if got := stepIDs(u.Path); !slices.Equal(got, []int{graphQL}) {
+		t.Errorf("path after re-adding = %v", got)
+	}
+}

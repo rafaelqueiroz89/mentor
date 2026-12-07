@@ -2,7 +2,6 @@ package plan
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -139,17 +138,4 @@ func (p *Planner) Recompute(u profile.User, cause string, now time.Time) *profil
 	}
 	next.LastChange = &change
 	return next
-}
-
-// SameSteps reports whether two paths cover exactly the same skills, in any order.
-func SameSteps(a, b []profile.Step) bool {
-	ids := func(steps []profile.Step) []int {
-		out := make([]int, len(steps))
-		for i, s := range steps {
-			out[i] = s.SkillID
-		}
-		slices.Sort(out)
-		return out
-	}
-	return slices.Equal(ids(a), ids(b))
 }

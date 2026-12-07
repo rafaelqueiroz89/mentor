@@ -117,6 +117,7 @@ func (s *Service) update(ctx context.Context, id string, fn func(u *profile.User
 	if cause != "" {
 		s.recompute(&u, cause)
 	}
+	u.Revision++
 	u.UpdatedAt = s.cfg.Now()
 	if err := s.store.Save(ctx, u); err != nil {
 		return profile.User{}, fmt.Errorf("save user %s: %w", id, err)
@@ -222,22 +223,24 @@ func (s *Service) AddGap(ctx context.Context, id string, skillID int) (profile.U
 		if u.Goal.IsZero() {
 			return "", fmt.Errorf("set a goal before adding gaps: %w", profile.ErrInvalid)
 		}
-		if i := slices.Index(u.RemovedGaps, skillID); i >= 0 {
-			u.RemovedGaps = slices.Delete(u.RemovedGaps, i, i+1)
-		} else if !slices.Contains(u.AddedGaps, skillID) {
+		if sk, ok := u.Skill(skillID); ok && sk.Level >= profile.Intermediate {
+			return "", fmt.Errorf("you already know %s (%s); lower its level in your profile to learn it again: %w",
+				s.planner.Graph().Name(skillID), sk.Level, profile.ErrInvalid)
+		}
+		u.RemovedGaps = slices.DeleteFunc(u.RemovedGaps, func(x int) bool { return x == skillID })
+		if !slices.Contains(u.AddedGaps, skillID) {
 			u.AddedGaps = append(u.AddedGaps, skillID)
 		}
 		return "you added " + s.planner.Graph().Name(skillID), nil
 	})
 }
 
-// RemoveGap takes a skill off the gap list: it undoes a manual addition, or records that the user
-// does not want a skill the goal asks for.
+// RemoveGap takes a skill off the gap list. It undoes a manual addition and also records the
+// removal, so the skill stays off even when the current goal also asks for it.
 func (s *Service) RemoveGap(ctx context.Context, id string, skillID int) (profile.User, error) {
 	return s.update(ctx, id, func(u *profile.User) (string, error) {
-		if i := slices.Index(u.AddedGaps, skillID); i >= 0 {
-			u.AddedGaps = slices.Delete(u.AddedGaps, i, i+1)
-		} else if !slices.Contains(u.RemovedGaps, skillID) {
+		u.AddedGaps = slices.DeleteFunc(u.AddedGaps, func(x int) bool { return x == skillID })
+		if !slices.Contains(u.RemovedGaps, skillID) {
 			u.RemovedGaps = append(u.RemovedGaps, skillID)
 		}
 		return "you removed " + s.planner.Graph().Name(skillID), nil

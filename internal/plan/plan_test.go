@@ -106,6 +106,21 @@ func TestGaps(t *testing.T) {
 			want: []int{golang, apiID, restAPI},
 		},
 		{
+			name: "explicit goal skill wins over covered prerequisite",
+			user: profile.User{Goal: stack(nextJS, javaScript), Skills: []profile.UserSkill{knows(typeScript, profile.Advanced, 4)}},
+			want: []int{javaScript, nodeJS, nextJS},
+		},
+		{
+			name: "explicit goal skill, reversed goal order",
+			user: profile.User{Goal: stack(javaScript, nextJS), Skills: []profile.UserSkill{knows(typeScript, profile.Advanced, 4)}},
+			want: []int{javaScript, nodeJS, nextJS},
+		},
+		{
+			name: "hand-added ancestor is kept although a descendant is known",
+			user: profile.User{Goal: stack(nextJS), Skills: []profile.UserSkill{knows(typeScript, profile.Advanced, 4)}, AddedGaps: []int{javaScript}},
+			want: []int{javaScript, nodeJS, nextJS},
+		},
+		{
 			name: "shared prerequisite is listed once",
 			user: profile.User{Goal: stack(nextJS, reactJS)},
 			want: []int{javaScript, nodeJS, nextJS, reactJS},
