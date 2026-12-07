@@ -1,0 +1,12 @@
+# secrets: never commit
+.env
+.env.*
+*.pem
+*.key
+# build output
+/bin/
+/tmp/
+*.exe
+# local data
+*.db
+*.sqlite
