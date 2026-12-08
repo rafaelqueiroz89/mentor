@@ -277,6 +277,22 @@ td.num { font-family: var(--mono); font-size: 15px; }
 .wizard .s3 { animation-delay: .8s; }
 .wizard .s4 { animation-delay: 1.2s; }
 .wizard .swirl { stroke-dasharray: 6 9; animation: swirl 1s linear infinite; }
+.wizard .b { opacity: 0; transform-box: fill-box; transform-origin: center; animation: burst 2.4s ease-out infinite; }
+.wizard .b1 { --dx: 34px; --dy: -30px; }
+.wizard .b2 { --dx: 8px; --dy: -46px; animation-delay: .3s; }
+.wizard .b3 { --dx: 42px; --dy: 4px; animation-delay: .6s; }
+.wizard .b4 { --dx: -20px; --dy: -36px; animation-delay: .9s; }
+.wizard .b5 { --dx: 28px; --dy: 30px; animation-delay: 1.2s; }
+.wizard .b6 { --dx: -30px; --dy: -8px; animation-delay: 1.5s; }
+/* Pointing at the wizard casts a stronger spell. */
+.wizard:hover .wand-arm { animation-duration: .7s; }
+.wizard:hover .b { animation-duration: 1.1s; }
+.wizard:hover .spark { animation-duration: .8s; }
+@keyframes burst {
+  0% { opacity: 0; transform: translate(0, 0) scale(.3); }
+  15%, 65% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.1); }
+}
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes wave { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
 @keyframes twinkle { 0%, 100% { opacity: .15; transform: scale(.4) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
@@ -323,6 +339,16 @@ td.num { font-family: var(--mono); font-size: 15px; }
   .wizard .s2 { animation-delay: .4s !important; }
   .wizard .s3 { animation-delay: .8s !important; }
   .wizard .s4 { animation-delay: 1.2s !important; }
+  /* Reduced motion: the wizard only moves when you point at it, which is your choice. */
+  .wizard:hover .wand-arm { animation: wave .7s ease-in-out infinite !important; }
+  .wizard:hover .spark { animation: twinkle .8s ease-in-out infinite !important; }
+  .wizard:hover .swirl { animation: swirl 1s linear infinite !important; }
+  .wizard:hover .b { animation: burst 1.1s ease-out infinite !important; }
+  .wizard:hover .b2 { animation-delay: .2s !important; }
+  .wizard:hover .b3 { animation-delay: .4s !important; }
+  .wizard:hover .b4 { animation-delay: .6s !important; }
+  .wizard:hover .b5 { animation-delay: .8s !important; }
+  .wizard:hover .b6 { animation-delay: 1s !important; }
 }
 
 @media print {
