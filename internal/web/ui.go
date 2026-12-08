@@ -22,16 +22,23 @@ import (
 type tab string
 
 const (
-	tabPath    tab = "path"
-	tabGaps    tab = "gaps"
-	tabProfile tab = "profile"
-	tabAsk     tab = "ask"
+	tabProfile  tab = "profile"
+	tabGaps     tab = "gaps"
+	tabPath     tab = "path"
+	tabProgress tab = "progress"
+	tabAsk      tab = "ask"
 )
 
-// tabs lists the dashboard tabs in display order; the first is the default.
-var tabs = []tab{tabPath, tabGaps, tabProfile, tabAsk}
+// tabs lists the dashboard sections in the order of the brief's five capabilities.
+var tabs = []tab{tabProfile, tabGaps, tabPath, tabProgress, tabAsk}
+
+// defaultTab is the section a dashboard opens on.
+const defaultTab = tabPath
 
 // Label is the tab's visible name.
+// No is the tab's 1-based position in the side index.
+func (t tab) No() int { return slices.Index(tabs, t) + 1 }
+
 func (t tab) Label() string {
 	switch t {
 	case tabPath:
@@ -40,6 +47,8 @@ func (t tab) Label() string {
 		return "Gaps"
 	case tabProfile:
 		return "Profile & goal"
+	case tabProgress:
+		return "Progress"
 	case tabAsk:
 		return "Ask Mentor"
 	}
@@ -100,6 +109,7 @@ var returnTo = map[string]url.URL{
 	"path":         {RawQuery: "tab=" + string(tabPath)},
 	"gaps":         {RawQuery: "tab=" + string(tabGaps)},
 	"profile":      {RawQuery: "tab=" + string(tabProfile)},
+	"progress":     {RawQuery: "tab=" + string(tabProgress)},
 	"ask":          {RawQuery: "tab=" + string(tabAsk)},
 }
 
@@ -381,7 +391,7 @@ func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
 	p := s.userModel(r, u)
 	p.Tab = tab(r.URL.Query().Get("tab"))
 	if !slices.Contains(tabs, p.Tab) {
-		p.Tab = tabs[0]
+		p.Tab = defaultTab
 	}
 	s.render(w, r, "user.html", p)
 }

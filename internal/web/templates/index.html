@@ -1,57 +1,47 @@
 {{define "content"}}
+<div class="column">
 {{with .Me}}
 {{/* A returning visitor sees only their own profile: no list of other people, no sign-up pitch. */}}
-<section class="hero" aria-labelledby="intro">
-  <picture><source srcset="/static/logo-calm.svg" media="(prefers-reduced-motion: reduce)"><img class="hero-logo" src="/static/logo-animated.svg" alt="" width="96" height="96"></picture>
-  <h1 id="intro">Welcome back, <span class="gradient-text">{{.Name}}</span></h1>
+<section class="intro" aria-labelledby="intro">
+  <h1 id="intro">Welcome back, {{.Name}}.</h1>
   {{$p := $.Progress}}
-  {{if .Goal.IsZero}}<p>You have not picked a goal yet. Finish setting up and MyMentor builds your path.</p>
-  {{else if $p.Complete}}<p class="tagline">Path complete. &#127881;</p>
-  {{else if $p.Total}}<p class="tagline">{{$p.Done}} of {{$p.Total}} steps done, about {{$p.HoursLeft}}h left.</p>
-    {{with $p.Next}}<p>Next up: <strong>{{.Name}}</strong>.</p>{{end}}
+  {{if .Goal.IsZero}}<p class="lead">You have not picked a goal yet. Finish setting up and MyMentor builds your path.</p>
+  {{else if $p.Complete}}<p class="lead">Your path is complete: all {{$p.Total}} steps done.</p>
+  {{else if $p.Total}}<p class="lead">{{$p.Done}} of {{$p.Total}} steps done, about {{$p.HoursLeft}} hours left.
+    {{with $p.Next}}Next up: <strong>{{.Name}}</strong>.{{end}}</p>
   {{end}}
-  {{if $p.Total}}<div class="progress-wrap hero-progress">
+  {{if $p.Total}}<div class="home-progress">
     <label for="home-progress" class="sr-only">Path progress</label>
     <progress id="home-progress" max="{{$p.Total}}" value="{{$p.Done}}">{{pct $p.Done $p.Total}}%</progress>
   </div>{{end}}
-  <div class="hero-actions">
-    <a class="button primary big" href="/u/{{.ID}}">{{if .Goal.IsZero}}Finish setup{{else}}Continue my path{{end}} &rarr;</a>
-  </div>
+  <a class="button primary" href="/u/{{.ID}}">{{if .Goal.IsZero}}Finish setup{{else}}Continue my path{{end}}</a>
   <form method="post" action="/forget" class="not-you">
     <button class="link">Not {{.Name}}? Start a new profile</button>
   </form>
 </section>
 
 {{else}}
-<section class="hero" aria-labelledby="intro">
-  <picture><source srcset="/static/logo-calm.svg" media="(prefers-reduced-motion: reduce)"><img class="hero-logo" src="/static/logo-animated.svg" alt="" width="96" height="96"></picture>
-  <h1 id="intro">My<span class="gradient-text">Mentor</span></h1>
-  <p class="tagline">Go beyond your stack.</p>
-  <p>Tell Mentor what you know and where you want to go. It finds the gaps in the skill graph,
-    builds an ordered path with time estimates, and uses Claude to tailor it to you.</p>
-  <form method="post" action="/users" class="row">
-    <label for="name" class="sr-only">Your name</label>
-    <input id="name" name="name" placeholder="What's your name?" required maxlength="80" autocomplete="name" autofocus>
-    <button class="primary big">Start my path</button>
+<section class="intro" aria-labelledby="intro">
+  <h1 id="intro">A learning path for the stack you do not know yet.</h1>
+  <p class="lead">Tell MyMentor what you know and where you want to go. It finds the gaps in a skill graph,
+    orders them into a path with time estimates, and asks Claude to fit the path to your background.</p>
+  <form method="post" action="/users" class="fields">
+    <div class="field grow">
+      <label for="name">Your name</label>
+      <input id="name" name="name" required maxlength="80" autocomplete="name" autofocus>
+    </div>
+    <button class="primary">Start my path</button>
   </form>
 </section>
 
-<div class="features">
-  <section class="card feature">
-    <span class="icon" aria-hidden="true">&#129517;</span>
-    <h2>Find the gaps</h2>
-    <p>Pick a role, a stack or a project. Mentor walks the skill graph and lists what is missing, prerequisites first.</p>
-  </section>
-  <section class="card feature">
-    <span class="icon" aria-hidden="true">&#128739;&#65039;</span>
-    <h2>Get a real path</h2>
-    <p>Ordered steps with hour estimates that shrink for what you already know from a related skill.</p>
-  </section>
-  <section class="card feature">
-    <span class="icon" aria-hidden="true">&#10024;</span>
-    <h2>Tailored by Claude</h2>
-    <p>Mentor reorders and re-estimates the path for you, and answers what to do next. If it is down, the path still works.</p>
-  </section>
-</div>
+<ol class="how">
+  <li><div><h2>Find the gaps</h2>
+    <p>Pick a role, a stack or a project. The skill graph lists what is missing, prerequisites first.</p></div></li>
+  <li><div><h2>Follow an ordered path</h2>
+    <p>Each step has an hour estimate, official documentation and a video search. Hours shrink for what you already know from a related skill.</p></div></li>
+  <li><div><h2>Let Mentor adjust it</h2>
+    <p>Claude reorders and re-estimates the path for you and answers questions about it. When it is unavailable, the path from the graph still works and the page says why.</p></div></li>
+</ol>
 {{end}}
+</div>
 {{end}}

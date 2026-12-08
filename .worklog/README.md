@@ -183,8 +183,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   that is only a key into a fixed table (`returnTo`), never a URL. Tabs and steps are typed string
   constants (`tab`, `setupStep`) with the step choice in a pure, table-tested `pickStep`. A cookie
   remembers this browser's profile, so the home page says "Welcome back" with your progress and
-  never lists anyone else; it is a convenience, not a login. The logo is animated with SMIL,
-  because the CSP forbids inline styles, with a calm variant for reduced motion.
+  never lists anyone else; it is a convenience, not a login. The logo was animated with SMIL; D11 replaced it with a plain monochrome mark.
 - **Why:** keeps D6 (no JavaScript needed, POST-redirect-GET) and D7 (strict CSP, no open
   redirects) while making the first visit a guided flow. Trade-off: one more round trip per tab.
 - **Agent's role:** I steered by using the app, not by reading the code: "too simple", "do not put
@@ -218,6 +217,29 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   searches instead of video ids, checked all 95 URLs, fixed 10 that had moved, and ran the
   tailoring live (the first live call returned 1 of 11 steps and was correctly discarded).
 - **Commits:** see `git log --grep="Decision: D10"`
+
+### D11. An editorial design instead of a generated-looking one
+
+- **When:** day 2, the evening before the deadline
+- **Area:** UI
+- **Context:** After the "vibrant" pass, the UI looked machine-made: gradients, purple, emoji,
+  pill tabs, a hero section and an animated logo. My verdict was "the design is too AI".
+- **Options considered:** tone the vibrant theme down; adopt a CSS framework; rewrite the
+  stylesheet by hand around a printed-page look.
+- **Choice:** a hand-written stylesheet, still plain CSS with no build step. Off-white paper,
+  near-black ink, one deep green used only for actions and progress, serif headings, a system
+  sans body, monospace for hours and counts. Hairline rules, 4px radius at most, no shadows. A
+  720px column with a sticky, numbered side index of the five sections (Progress became its own
+  section). The path is a numbered list: checkbox, title, hours, docs and video links, and
+  Mentor's note set in a quieter indented style. The fallback is a plain bordered notice with the
+  reason in one sentence. Dark mode follows `prefers-color-scheme`. The animated logos are gone;
+  the hat is inline SVG in the text colour.
+- **Why:** a learning path is reading material; a page that looks like a printed syllabus keeps
+  attention on the steps. Trade-off: less "wow" on first sight.
+- **Agent's role:** I gave the verdict and the direction (paper, one accent, serif, side index);
+  Claude rewrote the CSS and templates, kept every label and accessibility hook, and took
+  before/after screenshots in light, dark and mobile.
+- **Commits:** see `git log --grep="Decision: D11"`
 
 ## Anything else
 

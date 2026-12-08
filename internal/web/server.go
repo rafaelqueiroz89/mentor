@@ -167,6 +167,7 @@ var funcs = template.FuncMap{
 		return t.Local().Format("15:04:05")
 	},
 	"iso":       func(t time.Time) string { return t.Format(time.RFC3339) },
+	"day":       func(t time.Time) string { return t.Format("2 Jan") },
 	"initials":  initials,
 	"returning": func(p userPage, next string) withNext { return withNext{p, next} },
 }

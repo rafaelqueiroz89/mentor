@@ -134,8 +134,8 @@ The home page lists nobody: a cookie remembers the profile this browser created 
 so it says "Welcome back" with your progress and a Continue button ("Not you?" forgets it).
 The cookie is a convenience, not a login; the profile URL is still the key.
 A new profile goes through a three-step setup wizard (skills, goal, path preview) at
-`/u/{id}/setup`; once it has a goal, `/u/{id}` is a dashboard with four tabs (`?tab=path`,
-`gaps`, `profile`, `ask`). Forms say where to return with a `next` field that is looked up in
+`/u/{id}/setup`; once it has a goal, `/u/{id}` is a dashboard with five sections in a side index (`?tab=path`,
+`gaps`, `profile`, `progress`, `ask`). Forms say where to return with a `next` field that is looked up in
 a fixed table, so it can never redirect off the site.
 
 The UI is plain HTML forms (POST, redirect, GET) and works without JavaScript; one small script

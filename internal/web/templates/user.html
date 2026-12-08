@@ -1,155 +1,165 @@
 {{define "content"}}
 {{$id := .User.ID}}
 {{$p := .Progress}}
-<div class="who">
-  <span class="avatar lg" aria-hidden="true">{{initials .User.Name}}</span>
-  <div>
-    <h1>{{.User.Name}}</h1>
-    <span class="goal-pill">Goal <strong>{{.GoalTitle}}</strong></span>
-  </div>
-</div>
+<div class="with-index">
+  <nav class="index" aria-label="Sections">
+    <ol>
+      {{range .Tabs}}
+      <li><a class="tab{{if eq . $.Tab}} active{{end}}" href="/u/{{$id}}?tab={{.}}"{{if eq . $.Tab}} aria-current="page"{{end}}><span class="no">{{.No}}</span>{{.Label}}{{if eq . "path"}}<span class="count">{{len $.Steps}}</span>{{else if eq . "gaps"}}<span class="count">{{len $.Gaps}}</span>{{end}}</a></li>
+      {{end}}
+    </ol>
+  </nav>
 
-<div class="stats" role="list" aria-label="Summary">
-  <div class="stat" role="listitem"><span class="value">{{len .Skills}}</span><span class="label">skills you know</span></div>
-  <div class="stat" role="listitem"><span class="value">{{len .Gaps}}</span><span class="label">gaps to close</span></div>
-  <div class="stat" role="listitem"><span class="value">{{$p.HoursLeft}}h</span><span class="label">left on the path</span></div>
-  <div class="stat" role="listitem"><span class="value">{{pct $p.Done $p.Total}}%</span><span class="label">{{$p.Done}} of {{$p.Total}} steps done</span></div>
-</div>
-
-<nav class="tabs" aria-label="Dashboard">
-  {{range .Tabs}}
-  <a class="tab{{if eq . $.Tab}} active{{end}}" href="/u/{{$id}}?tab={{.}}"{{if eq . $.Tab}} aria-current="page"{{end}}>{{.Label}}
-    {{if eq . "path"}}<span class="count">{{len $.Steps}}</span>{{else if eq . "gaps"}}<span class="count">{{len $.Gaps}}</span>{{end}}</a>
-  {{end}}
-</nav>
+  <div class="column">
+    <header class="who">
+      <h1>{{.User.Name}}</h1>
+      <p class="goal-line">Goal: <strong>{{.GoalTitle}}</strong></p>
+      <dl class="facts">
+        <div><dt>skills known</dt><dd>{{len .Skills}}</dd></div>
+        <div><dt>gaps</dt><dd>{{len .Gaps}}</dd></div>
+        <div><dt>left on the path</dt><dd>{{$p.HoursLeft}} h</dd></div>
+        <div><dt>steps done</dt><dd>{{$p.Done}}/{{$p.Total}}</dd></div>
+      </dl>
+    </header>
 
 {{if eq .Tab "path"}}
-{{with .User.Path}}
-<section class="card" id="path" aria-labelledby="path-h">
-  <div class="card-head">
-    <span class="step-badge cool" aria-hidden="true">&#128739;</span>
-    <h2 id="path-h" class="grow">Learning path <span class="muted small">v{{.Version}} &middot; {{if eq .Source "mentor"}}tailored by Mentor{{else}}from the skill graph{{end}}</span></h2>
-    {{if $.Steps}}<form method="post" action="/u/{{$id}}/tailor" data-busy="Mentor is thinking...">
-      <button class="primary">&#10024; {{if eq .Source "mentor"}}Re-tailor with Mentor{{else}}Tailor with Mentor{{end}}</button>
-    </form>{{end}}
-  </div>
-
-  {{with .Mentor}}
-    {{if .OK}}<p class="banner ok" role="status"><span>{{.Notice}}</span></p>
-    {{else if eq .Reason "stale"}}<p class="banner info" role="status"><span>{{.Notice}}</span></p>
-    {{else}}<p class="banner warn" role="status"><span><strong>Fallback:</strong> {{.Notice}}. You are seeing the deterministic path from the skill graph.
-      <span class="muted">[{{.Reason}} at <time datetime="{{iso .At}}">{{clock .At}}</time>]</span></span></p>{{end}}
-  {{end}}
-  {{if .Summary}}<p class="summary">{{.Summary}}</p>{{end}}
-
-  {{with .LastChange}}{{if or .Added .Removed .KeptDone}}
-  <p class="change">Path recomputed because {{.Cause}}.
-    {{if .Added}}<span class="add">added: {{join .Added}}</span>{{end}}
-    {{if .Removed}}<span class="rem">removed: {{join .Removed}}</span>{{end}}
-    {{if .KeptDone}}<span class="kept">kept done: {{join .KeptDone}}</span>{{end}}</p>
-  {{end}}{{end}}
-
-  {{if $.Steps}}
-  <div class="progress-wrap">
-    <label for="progress" class="sr-only">Path progress</label>
-    <progress id="progress" max="{{$p.Total}}" value="{{$p.Done}}">{{pct $p.Done $p.Total}}%</progress>
-  </div>
-  <p class="muted">{{$p.Done}} of {{$p.Total}} steps done, about {{$p.HoursLeft}}h left.
-    {{if $p.Complete}}<strong>Path complete. &#127881;</strong>{{else if $p.Next}}Next: <strong>{{$p.Next.Name}}</strong>.{{end}}</p>
-
-  <ol class="steps">
-    {{range $.Steps}}
-    <li class="{{if .Done}}done{{end}}{{if .IsNext}} next{{end}}"{{if .IsNext}} aria-current="step"{{end}}>
-      <form method="post" action="/u/{{$id}}/steps/{{.SkillID}}/toggle" class="inline">
-        <input type="hidden" name="done" value="{{if .Done}}false{{else}}true{{end}}">
-        <button class="check" aria-pressed="{{.Done}}" aria-label="{{.Name}} done">{{if .Done}}&#10003;{{else}}{{.Index}}{{end}}</button>
-      </form>
-      <div class="step-body">
-        <div class="step-title"><span class="step-name">{{.Name}}</span> <span class="hours">{{.Hours}}h</span>{{if .IsNext}} <span class="tag next">next</span>{{end}}</div>
-        {{if .MentorNote}}<div class="note"><span class="sr-only">Mentor's note: </span>{{.MentorNote}}</div>{{end}}
-        <ul class="resources" aria-label="Learning material for {{.Name}}">
-          {{range .Links}}<li><a class="chip doc" href="{{.URL}}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">&#128216;</span> {{.Title}}<span class="sr-only"> (official, opens in a new tab)</span></a></li>{{end}}
-          <li><a class="chip video" href="{{.Videos}}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">&#9654;</span> {{if .VideoQuery}}Videos: {{.VideoQuery}}{{else}}Find videos{{end}}<span class="sr-only"> on YouTube, opens in a new tab</span></a></li>
-        </ul>
-        <div class="muted small">{{.Reason}}</div>
+    {{with .User.Path}}
+    <section aria-labelledby="path-h">
+      <div class="section-head">
+        <h2 id="path-h">Learning path<span class="sub">version {{.Version}}, {{if eq .Source "mentor"}}tailored by Mentor{{else}}from the skill graph{{end}}</span></h2>
+        {{if $.Steps}}<form method="post" action="/u/{{$id}}/tailor" data-busy="Mentor is thinking...">
+          <button class="primary">{{if eq .Source "mentor"}}Re-tailor with Mentor{{else}}Tailor with Mentor{{end}}</button>
+        </form>{{end}}
       </div>
-    </li>
+
+      {{with .Mentor}}
+        {{if or .OK (eq .Reason "stale")}}<p class="notice" role="status">{{.Notice}}</p>
+        {{else}}<p class="notice warn" role="status">Fallback: {{.Notice}}, so this is the path from the skill graph. <time datetime="{{iso .At}}">{{clock .At}}</time></p>{{end}}
+      {{end}}
+      {{if .Summary}}<p class="summary">{{.Summary}}</p>{{end}}
+
+      {{if $.Steps}}
+      <div class="progress-line"><span>{{$p.Done}} of {{$p.Total}} steps done{{if $p.Complete}}. Path complete.{{end}}</span><span class="mono">{{$p.HoursLeft}} h left</span></div>
+      <label for="progress" class="sr-only">Path progress</label>
+      <progress id="progress" max="{{$p.Total}}" value="{{$p.Done}}">{{pct $p.Done $p.Total}}%</progress>
+
+      <ol class="steps">
+        {{range $.Steps}}
+        <li id="step-{{.SkillID}}" class="{{if .Done}}done{{end}}{{if .IsNext}} next{{end}}"{{if .IsNext}} aria-current="step"{{end}}>
+          <form method="post" action="/u/{{$id}}/steps/{{.SkillID}}/toggle">
+            <input type="hidden" name="done" value="{{if .Done}}false{{else}}true{{end}}">
+            <button class="check" aria-pressed="{{.Done}}" aria-label="{{.Name}} done">{{if .Done}}&#10003;{{end}}</button>
+          </form>
+          <div>
+            <div class="step-title"><span class="step-no">{{printf "%02d" .Index}}</span><span class="step-name">{{.Name}}</span>{{if .IsNext}}<span class="next-tag">Next</span>{{end}}<span class="hours">{{.Hours}} h</span></div>
+            {{if .MentorNote}}<p class="note"><span class="who-said">Mentor<span class="sr-only">'s note:</span></span>{{.MentorNote}}</p>{{end}}
+            {{if .Links}}<p class="material"><span class="kind">Docs</span>{{range $i, $l := .Links}}{{if $i}}<span class="sep" aria-hidden="true">/</span>{{end}}<a href="{{$l.URL}}" target="_blank" rel="noopener noreferrer">{{$l.Title}}<span class="sr-only"> (official, opens in a new tab)</span></a>{{end}}</p>{{end}}
+            <p class="material"><span class="kind">Video</span><a href="{{.Videos}}" target="_blank" rel="noopener noreferrer">{{if .VideoQuery}}{{.VideoQuery}}{{else}}Find videos{{end}}<span class="sr-only"> (YouTube search, opens in a new tab)</span></a></p>
+            <p class="reason">{{.Reason}}</p>
+          </div>
+        </li>
+        {{end}}
+      </ol>
+      {{else}}{{template "emptyPath" $}}{{end}}
+    </section>
     {{end}}
-  </ol>
-  {{else}}{{template "emptyPath" $}}{{end}}
-</section>
-{{end}}
+
+{{else if eq .Tab "progress"}}
+    <section aria-labelledby="progress-h">
+      <div class="section-head"><h2 id="progress-h">Progress</h2></div>
+      {{if .Steps}}
+      <div class="progress-line"><span>{{$p.Done}} of {{$p.Total}} steps done</span><span class="mono">{{$p.HoursLeft}} h left</span></div>
+      <label for="progress-detail" class="sr-only">Path progress</label>
+      <progress id="progress-detail" max="{{$p.Total}}" value="{{$p.Done}}">{{pct $p.Done $p.Total}}%</progress>
+      <p class="summary">{{if $p.Complete}}Path complete. Every step is done.{{else}}{{with $p.Next}}Next: <a href="/u/{{$id}}?tab=path#step-{{.SkillID}}">{{.Name}}</a>, about {{.Hours}} hours.{{end}}{{end}}</p>
+
+      <h3>Done</h3>
+      {{if $p.Done}}
+      <ul class="plain">
+        {{range .Steps}}{{if .Done}}<li>{{.Name}}<span class="end mono small">{{with .DoneAt}}<time datetime="{{iso .}}">{{day .}}</time>{{end}}</span></li>{{end}}{{end}}
+      </ul>
+      {{else}}<p class="empty">Nothing marked done yet. Tick a step on the learning path when you finish it.</p>{{end}}
+      {{else}}{{template "emptyPath" .}}{{end}}
+
+      <h3>When the path changes</h3>
+      {{with .User.Path}}{{with .LastChange}}{{if or .Added .Removed .KeptDone}}
+      <p class="change">Last recomputed because {{.Cause}}.
+        {{if .Added}}<span class="add">Added: {{join .Added}}.</span>{{end}}
+        {{if .Removed}}<span class="rem">Removed: {{join .Removed}}.</span>{{end}}
+        {{if .KeptDone}}<span>Kept done: {{join .KeptDone}}.</span>{{end}}</p>
+      {{end}}{{end}}{{end}}
+      <p class="muted small">Changing your goal, skills or gaps recomputes the path. Steps you finished stay done while they are still needed.</p>
+    </section>
 
 {{else if eq .Tab "gaps"}}
-<section class="card" id="gaps" aria-labelledby="gaps-h">
-  <div class="card-head"><span class="step-badge" aria-hidden="true">&#129517;</span><h2 id="gaps-h">Gap analysis <span class="muted small">for {{.GoalTitle}}</span></h2></div>
-  {{if and (not .Gaps) .Removed}}<p class="empty">No gaps left, because you removed the remaining gaps. Restore one below or add a skill.</p>
-  {{else if not .Gaps}}<p class="empty">No gaps: you already have every skill this goal needs.</p>
-  {{else}}
-  <ul class="list">
-    {{range .Gaps}}
-    <li>
-      <strong>{{.Name}}</strong>
-      <span class="tag {{.Origin}}">{{.Origin}}</span>{{if .Partial}}<span class="tag partial">started</span>{{end}}
-      <span class="muted small">for {{.For}}</span>
-      <form method="post" action="/u/{{$id}}/gaps/{{.SkillID}}/delete" class="inline">
-        <button class="link" aria-label="Remove {{.Name}} from the gaps">remove</button></form>
-    </li>
-    {{end}}
-  </ul>
-  {{end}}
-  {{if .Removed}}
-  <div class="muted small removed">Removed by you:
-    {{range .Removed}}<form method="post" action="/u/{{$id}}/gaps/{{.ID}}/restore" class="inline">
-      <button class="link" aria-label="Restore {{.Name}} to the gaps">{{.Name}} (restore)</button></form> {{end}}</div>
-  {{end}}
-  <form method="post" action="/u/{{$id}}/gaps" class="row">
-    <label for="gap-skill" class="sr-only">Skill to learn</label>
-    <select id="gap-skill" name="skill_id" required>
-      <option value="">Add a skill to learn...</option>
-      {{template "skillOptions" (options .AllSkills 0)}}
-    </select>
-    <button>Add gap</button>
-  </form>
-</section>
+    <section aria-labelledby="gaps-h">
+      <div class="section-head"><h2 id="gaps-h">Gap analysis<span class="sub">for {{.GoalTitle}}</span></h2></div>
+      {{if and (not .Gaps) .Removed}}<p class="empty">No gaps left, because you removed the remaining gaps. Restore one below or add a skill.</p>
+      {{else if not .Gaps}}<p class="empty">No gaps: you already have every skill this goal needs.</p>
+      {{else}}
+      <ul class="plain">
+        {{range .Gaps}}
+        <li>
+          <strong>{{.Name}}</strong>
+          <span class="origin">{{.Origin}}{{if .Partial}}, started{{end}}</span>
+          <span class="muted small">for {{.For}}</span>
+          <form method="post" action="/u/{{$id}}/gaps/{{.SkillID}}/delete" class="end">
+            <button class="link" aria-label="Remove {{.Name}} from the gaps">remove</button></form>
+        </li>
+        {{end}}
+      </ul>
+      {{end}}
+      {{if .Removed}}
+      <p class="removed">Removed by you:
+        {{range .Removed}}<form method="post" action="/u/{{$id}}/gaps/{{.ID}}/restore" class="inline">
+          <button class="link" aria-label="Restore {{.Name}} to the gaps">{{.Name}} (restore)</button></form>{{end}}</p>
+      {{end}}
+      <form method="post" action="/u/{{$id}}/gaps" class="fields">
+        <div class="field grow">
+          <label for="gap-skill">Add a skill to learn</label>
+          <select id="gap-skill" name="skill_id" required>
+            <option value="">Pick a skill</option>
+            {{template "skillOptions" (options .AllSkills 0)}}
+          </select>
+        </div>
+        <button>Add gap</button>
+      </form>
+    </section>
 
 {{else if eq .Tab "profile"}}
-<div class="grid">
-<section class="card" id="profile" aria-labelledby="profile-h">
-  <div class="card-head"><span class="step-badge" aria-hidden="true">&#128100;</span><h2 id="profile-h">Skills you know</h2></div>
-  {{if .Skills}}{{template "skillTable" (returning . "profile")}}{{else}}<p class="empty">No skills yet. Add what you already know.</p>{{end}}
-  {{template "skillForm" (returning . "profile")}}
-</section>
-<section class="card" id="goal" aria-labelledby="goal-h">
-  <div class="card-head"><span class="step-badge cool" aria-hidden="true">&#127919;</span><h2 id="goal-h">Change your goal</h2></div>
-  <p class="muted">Now: <strong>{{.GoalTitle}}</strong>. Done steps that are still needed stay done.</p>
-  {{template "goalForms" (returning . "path")}}
-</section>
-</div>
+    <section aria-labelledby="profile-h">
+      <div class="section-head"><h2 id="profile-h">Skills you know</h2></div>
+      {{if .Skills}}{{template "skillTable" (returning . "profile")}}{{else}}<p class="empty">No skills yet. Add what you already know.</p>{{end}}
+      {{template "skillForm" (returning . "profile")}}
+    </section>
+    <section aria-labelledby="goal-h">
+      <div class="section-head"><h2 id="goal-h">Your goal</h2></div>
+      <p class="muted">Now: <strong>{{.GoalTitle}}</strong>. Finished steps that are still needed stay done.</p>
+      {{template "goalForms" (returning . "path")}}
+    </section>
 
 {{else}}
-<section class="card" id="ask" aria-labelledby="ask-h">
-  <div class="card-head"><span class="step-badge ok" aria-hidden="true">?</span><h2 id="ask-h">Ask Mentor</h2></div>
-  <form method="post" action="/u/{{$id}}/ask" class="row" data-busy="Mentor is thinking...">
-    <label for="question" class="sr-only">Your question</label>
-    <input id="question" name="question" placeholder="What should I do next? What can I skip?" maxlength="500" required class="wide">
-    <button class="primary">Ask</button>
-  </form>
-  {{with .User.LastAnswer}}
-  <div class="chat" aria-live="polite">
-    <p class="bubble q"><span class="sr-only">You asked: </span>{{.Question}}</p>
-    {{if .Stale}}<p class="banner info" role="status"><span>Your profile or path changed after this answer. Ask again for an up-to-date answer.</span></p>{{end}}
-    {{if .Notice}}<p class="banner warn" role="status"><span><strong>Fallback:</strong> {{.Notice}}</span></p>{{end}}
-    <div class="reply">
-      <img class="avatar mentor" src="/static/logo.svg" alt="">
-      <div class="bubble a">
+    <section aria-labelledby="ask-h">
+      <div class="section-head"><h2 id="ask-h">Ask Mentor</h2></div>
+      <form method="post" action="/u/{{$id}}/ask" class="fields" data-busy="Mentor is thinking...">
+        <div class="field grow">
+          <label for="question">Your question</label>
+          <input id="question" name="question" placeholder="What should I do next? What can I skip?" maxlength="500" required>
+        </div>
+        <button class="primary">Ask</button>
+      </form>
+      {{with .User.LastAnswer}}
+      <div class="exchange" aria-live="polite">
+        <p class="question"><span class="sr-only">You asked: </span>{{.Question}}</p>
+        {{if .Stale}}<p class="notice" role="status">Your profile or path changed after this answer, so ask again for an up-to-date one.</p>{{end}}
+        {{if .Notice}}<p class="notice warn" role="status">Fallback: {{.Notice}}.</p>{{end}}
         <p class="answer-text">{{.Text}}</p>
         <p class="meta">{{if eq .Source "mentor"}}Answered by Mentor{{else}}Answered from your path (no LLM){{end}} at <time datetime="{{iso .At}}">{{clock .At}}</time></p>
       </div>
-    </div>
-  </div>
-  {{else}}<p class="empty">Ask anything about your path: what to do next, what you can skip, how to practise.</p>{{end}}
-  <p class="muted small">Mentor calls time out after {{.Timeout}}.</p>
-</section>
+      {{else}}<p class="empty">Ask anything about your path: what to do next, what you can skip, how to practise.</p>{{end}}
+      <p class="muted small">Mentor calls time out after {{.Timeout}}.</p>
+    </section>
 {{end}}
+  </div>
+</div>
 {{end}}

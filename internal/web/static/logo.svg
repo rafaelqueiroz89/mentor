@@ -1,25 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MyMentor">
-  <defs>
-    <linearGradient id="hat" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8b5cf6"/>
-      <stop offset=".55" stop-color="#ec4899"/>
-      <stop offset="1" stop-color="#f97316"/>
-    </linearGradient>
-    <linearGradient id="brim" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#6d28d9"/>
-      <stop offset="1" stop-color="#be185d"/>
-    </linearGradient>
-  </defs>
-  <!-- pointy wizard hat with a bent tip -->
-  <path d="M33 4c-3 6-1 9 3 12-5 10-9 22-12 34h22c-2-9-4-19-7-28 3-1 6-3 7-6-6 2-10 0-13-12z" fill="url(#hat)"/>
-  <!-- band -->
-  <path d="M23.5 44h24l1.2 5H22.4z" fill="#fbbf24"/>
-  <!-- brim -->
-  <ellipse cx="35" cy="52" rx="27" ry="7" fill="url(#brim)"/>
-  <ellipse cx="35" cy="50.5" rx="22" ry="4" fill="#ec4899" opacity=".35"/>
-  <!-- stars -->
-  <path d="M31 28l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z" fill="#fff"/>
-  <circle cx="38" cy="37" r="1.4" fill="#fff"/>
-  <circle cx="27" cy="38" r="1" fill="#fff" opacity=".8"/>
-  <circle cx="36" cy="22" r="1" fill="#fff" opacity=".8"/>
+  <style>path{fill:#1d1c1a}.star{fill:#f6f4ef}@media (prefers-color-scheme:dark){path{fill:#e9e5dd}.star{fill:#171614}}</style>
+  <path d="M33 4c-3 6-1 9 3 12-5 10-9 22-12 34h22c-2-9-4-19-7-28 3-1 6-3 7-6-6 2-10 0-13-12z"/>
+  <path d="M8 52c0-4 12-7 27-7s27 3 27 7-12 7-27 7S8 56 8 52z"/>
+  <path class="star" d="M31 29l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z"/>
 </svg>
