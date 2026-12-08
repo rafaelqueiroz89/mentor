@@ -169,6 +169,34 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Why:** keeps the stored data minimal and every operation reversible. Trade-off: none found.
 - **Commits:** see `git log --grep="Decision: D8"`
 
+### D9. A first-use wizard, a tabbed dashboard, and a home page that knows only you
+
+- **When:** day 2, after demoing the 9/10 build to myself
+- **Area:** UI, HTTP layer
+- **Context:** The one-page dashboard showed every form at once, even after setup was done, and
+  the home page listed every profile in the store (duplicates and half-finished ones included).
+  It worked, and it passed review, but as a user I found it confusing.
+- **Options considered:** client-side tabs in JavaScript; separate pages per section;
+  server-side tabs and wizard steps chosen by query parameter, with the same forms.
+- **Choice:** server-side. `/u/{id}/setup` is a three-step wizard (skills, goal, path preview with
+  Tailor); `/u/{id}?tab=` is a dashboard with four tabs. Forms say where to return in a `next` field
+  that is only a key into a fixed table (`returnTo`), never a URL. Tabs and steps are typed string
+  constants (`tab`, `setupStep`) with the step choice in a pure, table-tested `pickStep`. A cookie
+  remembers this browser's profile, so the home page says "Welcome back" with your progress and
+  never lists anyone else; it is a convenience, not a login. The logo is animated with SMIL,
+  because the CSP forbids inline styles, with a calm variant for reduced motion.
+- **Why:** keeps D6 (no JavaScript needed, POST-redirect-GET) and D7 (strict CSP, no open
+  redirects) while making the first visit a guided flow. Trade-off: one more round trip per tab.
+- **Agent's role:** I steered by using the app, not by reading the code: "too simple", "do not put
+  things on screen once I have enrolled", "this does not make sense" (the profile list). Claude
+  built each change, clicked through it in a browser in both themes, and added tests. After the
+  organisers said idiom is scored, I asked for an idiom pass: Claude replaced string-built URLs
+  with `net/url`, stringly-typed tabs with typed constants, template arithmetic (`list`, `inc`)
+  with a Go-side stepper model, and mode-string sniffing with an explicit `Options.Live`.
+- **Commits:** `61d5865`, `6b136ff`, `d5f139a`, then see `git log --grep="Decision: D9"`
+- **Looking back:** I should have used the app as a newcomer before asking for ratings: the
+  reviews scored the code well and missed that the first screen made no sense.
+
 ## Anything else
 
 - Every meaningful change was reviewed by Claude and Codex independently, then reconciled in a
@@ -182,3 +210,5 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   answers valid (see [reviews.md](reviews.md)). Rerun: `MENTOR_LIVE=1 go test -run Live -v ./internal/mentor/`.
 - A third pass asked Codex to rate the whole repo out of 10 and list what would raise it; D7 is
   the result. Ratings are in [reviews.md](reviews.md).
+- The brief's 200-line cap on this log was lifted by the organisers on day 2, so D9 is written in
+  full rather than trimmed.

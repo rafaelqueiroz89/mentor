@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/rafaelqueiroz89/mentor/internal/app"
 	"github.com/rafaelqueiroz89/mentor/internal/plan"
@@ -16,23 +17,103 @@ import (
 	"github.com/rafaelqueiroz89/mentor/internal/skills"
 )
 
-// Pages a form can return to, under /u/{id}. A form names one in its hidden "next" field; the
-// value is looked up here, never used as a URL, so a crafted form cannot redirect elsewhere.
-var returnTo = map[string]string{
-	"setup-skills": "/setup?step=skills",
-	"setup-goal":   "/setup?step=goal",
-	"setup-review": "/setup?step=review",
-	"path":         "?tab=path",
-	"gaps":         "?tab=gaps",
-	"profile":      "?tab=profile",
-	"ask":          "?tab=ask",
+// tab is a dashboard tab, selected with ?tab=.
+type tab string
+
+const (
+	tabPath    tab = "path"
+	tabGaps    tab = "gaps"
+	tabProfile tab = "profile"
+	tabAsk     tab = "ask"
+)
+
+// tabs lists the dashboard tabs in display order; the first is the default.
+var tabs = []tab{tabPath, tabGaps, tabProfile, tabAsk}
+
+// Label is the tab's visible name.
+func (t tab) Label() string {
+	switch t {
+	case tabPath:
+		return "Learning path"
+	case tabGaps:
+		return "Gaps"
+	case tabProfile:
+		return "Profile & goal"
+	case tabAsk:
+		return "Ask Mentor"
+	}
+	return string(t)
 }
 
-// Dashboard tabs, in display order.
-var tabs = []string{"path", "gaps", "profile", "ask"}
+// setupStep is a step of the first-use wizard, selected with ?step=.
+type setupStep string
 
-// Setup wizard steps, in order. Naming yourself on the home page is step 1.
-var setupSteps = []string{"skills", "goal", "review"}
+const (
+	stepSkills setupStep = "skills"
+	stepGoal   setupStep = "goal"
+	stepReview setupStep = "review"
+)
+
+// setupSteps lists the wizard steps in order. Naming yourself on the home page comes before them.
+var setupSteps = []setupStep{stepSkills, stepGoal, stepReview}
+
+// pickStep returns the wizard step to show: the requested one if it is valid (the review needs a
+// goal), otherwise the first step the user has not done.
+func pickStep(requested string, hasSkills, hasGoal bool) setupStep {
+	if s := setupStep(requested); slices.Contains(setupSteps, s) && (s != stepReview || hasGoal) {
+		return s
+	}
+	if hasGoal {
+		return stepReview
+	}
+	if hasSkills {
+		return stepGoal
+	}
+	return stepSkills
+}
+
+// stepperItem is one dot of the wizard's progress bar.
+type stepperItem struct {
+	No            int
+	Label         string
+	Done, Current bool
+}
+
+// stepper builds the wizard's progress bar, with the home page's name step first.
+func stepper(current setupStep) []stepperItem {
+	labels := []string{"You", "Your skills", "Your goal", "Your path"}
+	now := slices.Index(setupSteps, current) + 1 // +1 for the name step
+	items := make([]stepperItem, len(labels))
+	for i, l := range labels {
+		items[i] = stepperItem{No: i + 1, Label: l, Done: i < now, Current: i == now}
+	}
+	return items
+}
+
+// returnTo maps the values a form may send in its hidden "next" field to pages under /u/{id}.
+// The value is only ever a key here, never a URL, so a crafted form cannot redirect elsewhere.
+var returnTo = map[string]url.URL{
+	"setup-skills": {Path: "/setup", RawQuery: "step=" + string(stepSkills)},
+	"setup-goal":   {Path: "/setup", RawQuery: "step=" + string(stepGoal)},
+	"setup-review": {Path: "/setup", RawQuery: "step=" + string(stepReview)},
+	"path":         {RawQuery: "tab=" + string(tabPath)},
+	"gaps":         {RawQuery: "tab=" + string(tabGaps)},
+	"profile":      {RawQuery: "tab=" + string(tabProfile)},
+	"ask":          {RawQuery: "tab=" + string(tabAsk)},
+}
+
+// userURL is the URL of a page of user id; rel holds the path below /u/{id} and the query.
+func userURL(id string, rel url.URL) *url.URL {
+	return &url.URL{Path: "/u/" + id + rel.Path, RawQuery: rel.RawQuery}
+}
+
+// withFlash adds a message for the next page to show in its error banner.
+func withFlash(u *url.URL, msg string) *url.URL {
+	q := u.Query()
+	q.Set("err", msg)
+	u.RawQuery = q.Encode()
+	return u
+}
 
 // formHandler handles a parsed UI form post and returns the outcome; form turns it into a redirect.
 type formHandler func(r *http.Request) error
@@ -55,25 +136,16 @@ func (s *Server) form(next string, h formHandler) http.Handler {
 // back redirects to a page of the user after a form post. Validation errors come back as a flash
 // message so the user stays on the page; anything else is an error page.
 func (s *Server) back(w http.ResponseWriter, r *http.Request, err error, next string) {
-	target := "/u/" + url.PathEscape(r.PathValue("id")) + returnTo[next]
+	target := userURL(r.PathValue("id"), returnTo[next])
 	if err != nil {
 		code, msg := s.statusOf(r, err)
 		if code != http.StatusBadRequest && code != http.StatusNotFound {
 			http.Error(w, msg, code)
 			return
 		}
-		target = withParam(target, "err", msg)
+		withFlash(target, msg)
 	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
-}
-
-// withParam appends one query parameter to a local URL.
-func withParam(target, key, value string) string {
-	sep := "?"
-	if strings.Contains(target, "?") {
-		sep = "&"
-	}
-	return target + sep + key + "=" + url.QueryEscape(value)
+	http.Redirect(w, r, target.String(), http.StatusSeeOther)
 }
 
 // render executes a page into a buffer first, so a template error becomes a clean 500 instead
@@ -103,8 +175,7 @@ type layoutData struct {
 }
 
 func (s *Server) layout(r *http.Request, title string) layoutData {
-	live := strings.HasPrefix(s.opts.Mode, "Claude") && !strings.Contains(s.opts.Mode, "fault")
-	return layoutData{Title: title, Mode: s.opts.Mode, Err: r.URL.Query().Get("err"), Live: live}
+	return layoutData{Title: title, Mode: s.opts.Mode, Err: r.URL.Query().Get("err"), Live: s.opts.Live}
 }
 
 // profileCookie remembers which profile this browser created or last opened, so the home page
@@ -112,15 +183,21 @@ func (s *Server) layout(r *http.Request, title string) layoutData {
 // URL is still the only key, as before.
 const profileCookie = "mymentor_profile"
 
-func rememberProfile(w http.ResponseWriter, r *http.Request, id string) {
-	http.SetCookie(w, &http.Cookie{Name: profileCookie, Value: id, Path: "/", MaxAge: 365 * 24 * 3600,
-		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
+// profileCookieAge is how long a browser remembers its profile.
+const profileCookieAge = 365 * 24 * time.Hour
+
+// setProfileCookie stores id, or clears the cookie when id is empty.
+func setProfileCookie(w http.ResponseWriter, r *http.Request, id string) {
+	c := &http.Cookie{Name: profileCookie, Value: id, Path: "/", MaxAge: int(profileCookieAge.Seconds()),
+		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode}
+	if id == "" {
+		c.MaxAge = -1
+	}
+	http.SetCookie(w, c)
 }
 
-func forgetProfile(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{Name: profileCookie, Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
-}
+func rememberProfile(w http.ResponseWriter, r *http.Request, id string) { setProfileCookie(w, r, id) }
+func forgetProfile(w http.ResponseWriter, r *http.Request)              { setProfileCookie(w, r, "") }
 
 type indexPage struct {
 	layoutData
@@ -175,7 +252,7 @@ func (s *Server) uiCreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rememberProfile(w, r, u.ID)
-	http.Redirect(w, r, "/u/"+url.PathEscape(u.ID)+returnTo["setup-skills"], http.StatusSeeOther)
+	http.Redirect(w, r, userURL(u.ID, returnTo["setup-skills"]).String(), http.StatusSeeOther)
 }
 
 type skillRow struct {
@@ -207,10 +284,10 @@ type userPage struct {
 	Progress  app.Progress
 	Timeout   string
 
-	Tab    string   // dashboard: the open tab
-	Tabs   []string // dashboard: every tab, in order
-	Step   string   // wizard: the current step
-	StepNo int      // wizard: the step's number, counting the name on the home page as 1
+	Tab     tab           // dashboard: the open tab
+	Tabs    []tab         // dashboard: every tab, in order
+	Step    setupStep     // wizard: the current step
+	Stepper []stepperItem // wizard: the progress bar
 }
 
 // userModel loads everything the user pages show.
@@ -255,15 +332,15 @@ func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
 	}
 	rememberProfile(w, r, u.ID)
 	if u.Goal.IsZero() {
-		target := "/u/" + url.PathEscape(u.ID) + "/setup"
+		target := userURL(u.ID, url.URL{Path: "/setup"})
 		if msg := r.URL.Query().Get("err"); msg != "" {
-			target = withParam(target, "err", msg)
+			withFlash(target, msg)
 		}
-		http.Redirect(w, r, target, http.StatusSeeOther)
+		http.Redirect(w, r, target.String(), http.StatusSeeOther)
 		return
 	}
 	p := s.userModel(r, u)
-	p.Tab = r.URL.Query().Get("tab")
+	p.Tab = tab(r.URL.Query().Get("tab"))
 	if !slices.Contains(tabs, p.Tab) {
 		p.Tab = tabs[0]
 	}
@@ -281,17 +358,8 @@ func (s *Server) uiSetup(w http.ResponseWriter, r *http.Request) {
 	rememberProfile(w, r, u.ID)
 	p := s.userModel(r, u)
 	p.Title = "Set up - MyMentor"
-	p.Step = r.URL.Query().Get("step")
-	switch {
-	case slices.Contains(setupSteps, p.Step) && (p.Step != "review" || !u.Goal.IsZero()):
-	case len(u.Skills) == 0 && u.Goal.IsZero():
-		p.Step = "skills"
-	case u.Goal.IsZero():
-		p.Step = "goal"
-	default:
-		p.Step = "review"
-	}
-	p.StepNo = slices.Index(setupSteps, p.Step) + 2
+	p.Step = pickStep(r.URL.Query().Get("step"), len(u.Skills) > 0, !u.Goal.IsZero())
+	p.Stepper = stepper(p.Step)
 	s.render(w, r, "setup.html", p)
 }
 

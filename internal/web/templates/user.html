@@ -18,7 +18,7 @@
 
 <nav class="tabs" aria-label="Dashboard">
   {{range .Tabs}}
-  <a class="tab{{if eq . $.Tab}} active{{end}}" href="/u/{{$id}}?tab={{.}}"{{if eq . $.Tab}} aria-current="page"{{end}}>{{tabLabel .}}
+  <a class="tab{{if eq . $.Tab}} active{{end}}" href="/u/{{$id}}?tab={{.}}"{{if eq . $.Tab}} aria-current="page"{{end}}>{{.Label}}
     {{if eq . "path"}}<span class="count">{{len $.Steps}}</span>{{else if eq . "gaps"}}<span class="count">{{len $.Gaps}}</span>{{end}}</a>
   {{end}}
 </nav>

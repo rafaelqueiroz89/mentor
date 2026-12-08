@@ -2,12 +2,10 @@
 {{$id := .User.ID}}
 <div class="wizard">
   <ol class="stepper" aria-label="Setup progress">
-    {{$no := .StepNo}}
-    {{range $i, $label := (list "You" "Your skills" "Your goal" "Your path")}}
-    {{$n := inc $i}}
-    <li class="{{if lt $n $no}}done{{else if eq $n $no}}current{{end}}"{{if eq $n $no}} aria-current="step"{{end}}>
-      <span class="stepper-dot">{{if lt $n $no}}&#10003;{{else}}{{$n}}{{end}}</span>
-      <span class="stepper-label">{{$label}}</span>
+    {{range .Stepper}}
+    <li class="{{if .Done}}done{{else if .Current}}current{{end}}"{{if .Current}} aria-current="step"{{end}}>
+      <span class="stepper-dot">{{if .Done}}&#10003;{{else}}{{.No}}{{end}}</span>
+      <span class="stepper-label">{{.Label}}</span>
     </li>
     {{end}}
   </ol>

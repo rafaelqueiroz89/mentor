@@ -17,7 +17,7 @@ questions. Built for the Proxify "Go beyond your stack" hackathon; the brief is 
 - Before each commit: `gofmt -l .` is empty, `go vet ./...` and `go test ./...` pass.
 - Git: small commits pushed to `main`; never squash, rebase or force-push. Tag commits that carry
   out a logged decision with a `Decision: Dn` trailer and log the decision in `.worklog/README.md`
-  (under 200 lines) in the same or an earlier commit. No AI attribution trailers.
+  in the same or an earlier commit. The organisers lifted the 200-line cap; keep entries concise anyway. No AI attribution trailers.
 
 ## Layout
 

@@ -55,6 +55,8 @@ type Service interface {
 type Options struct {
 	// Mode describes how Mentor runs, for example "Claude (claude-opus-5-5)". Shown in the header.
 	Mode string
+	// Live says Mentor calls Claude with no injected faults; the header shows a green dot.
+	Live bool
 	// Hosts, when set, is the only Host header values (without port) the server answers. A server
 	// on loopback sets it to the loopback names, which blocks DNS-rebinding attacks.
 	Hosts []string
@@ -166,9 +168,6 @@ var funcs = template.FuncMap{
 	"iso":       func(t time.Time) string { return t.Format(time.RFC3339) },
 	"initials":  initials,
 	"returning": func(p userPage, next string) withNext { return withNext{p, next} },
-	"tabLabel":  tabLabel,
-	"list":      func(items ...string) []string { return items },
-	"inc":       func(i int) int { return i + 1 },
 }
 
 // initials returns up to two uppercase initials for an avatar, for example "Ada Lovelace" -> "AL".
@@ -189,19 +188,4 @@ func initials(name string) string {
 		return "?"
 	}
 	return string(out)
-}
-
-// tabLabel is the visible name of a dashboard tab.
-func tabLabel(tab string) string {
-	switch tab {
-	case "path":
-		return "Learning path"
-	case "gaps":
-		return "Gaps"
-	case "profile":
-		return "Profile & goal"
-	case "ask":
-		return "Ask Mentor"
-	}
-	return tab
 }

@@ -125,7 +125,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, log *sl
 	}
 	adv, mode := advisor(c, log)
 	svc := app.New(st, planner, adv, log, app.Config{MentorTimeout: c.timeout, ModelName: c.model})
-	opts := web.Options{Mode: mode}
+	opts := web.Options{Mode: mode, Live: c.apiKey != "" && c.fault == mentoradv.FaultNone}
 	opts.Hosts = allowedHosts(c.addr)
 	srv, err := web.New(svc, log, opts)
 	if err != nil {
