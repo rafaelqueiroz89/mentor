@@ -77,6 +77,7 @@ a:hover { text-decoration-thickness: 2px; }
 main { padding: 40px 0 80px; }
 main:focus { outline: none; }
 .column { max-width: var(--column); }
+.column:has(> .welcome) { max-width: 960px; }
 
 /* Dashboard: a side menu of the five sections, then the column */
 .with-index { display: grid; grid-template-columns: 210px minmax(0, var(--column)); gap: 44px; align-items: start; }
@@ -139,7 +140,7 @@ button.primary, .button.primary { background: var(--button); color: var(--on-but
 button.primary:hover, .button.primary:hover { background: var(--pink); color: #000; border-color: #000; }
 button:active, .button:active { transform: none; box-shadow: none; }
 button:disabled { opacity: .6; cursor: progress; transform: none; box-shadow: none; }
-button.link { min-height: 0; padding: 0; border: 0; background: none; color: var(--ink); font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+button.link { justify-content: flex-start; text-align: left; min-height: 0; padding: 0; border: 0; background: none; color: var(--ink); font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
 button.link:hover { transform: none; box-shadow: none; text-decoration-thickness: 2px; }
 form { margin: 0; }
 
@@ -267,6 +268,21 @@ td.num { font-family: var(--mono); font-size: 15px; }
 .home-progress { max-width: 480px; margin: 20px 0 28px; }
 .not-you { margin-top: 22px; font-size: 16px; }
 
+/* Welcome back: text on the left, the wizard casting a spell on the right (motion is all CSS) */
+.welcome { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 24px; align-items: center; max-width: 900px; }
+.wizard { display: block; width: 100%; height: auto; color: var(--ink); overflow: visible; animation: float 4s ease-in-out infinite; }
+.wizard .wand-arm { transform-origin: 160px 170px; animation: wave 2.4s ease-in-out infinite; }
+.wizard .spark { transform-box: fill-box; transform-origin: center; animation: twinkle 1.6s ease-in-out infinite; }
+.wizard .s2 { animation-delay: .4s; }
+.wizard .s3 { animation-delay: .8s; }
+.wizard .s4 { animation-delay: 1.2s; }
+.wizard .swirl { stroke-dasharray: 6 9; animation: swirl 1s linear infinite; }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes wave { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+@keyframes twinkle { 0%, 100% { opacity: .15; transform: scale(.4) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
+@keyframes swirl { to { stroke-dashoffset: -30; } }
+@keyframes fade { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+
 /* Ask Mentor */
 .exchange { margin: 28px 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
 .question { margin: 0 0 16px; font-size: 21px; font-weight: 400; }
@@ -293,6 +309,7 @@ td.num { font-family: var(--mono); font-size: 15px; }
   .facts div:nth-child(3) { border-left: 0; }
   .facts div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .how { grid-template-columns: minmax(0, 1fr); }
+  .welcome { grid-template-columns: minmax(0, 1fr) 140px; gap: 12px; }
   .step-title { flex-wrap: wrap; }
   ol.steps > li { flex-basis: 92%; padding: 16px; grid-template-columns: 30px minmax(0, 1fr); gap: 0 10px; }
   .check { width: 30px; height: 30px; }
@@ -301,10 +318,15 @@ td.num { font-family: var(--mono); font-size: 15px; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
   button:hover, .button:hover, .index a.tab:hover, .pip:hover, .check:hover, .choice:focus-within { transform: none; }
+  /* The spell still sparkles, as a fade (no movement). */
+  .wizard .spark, .wizard .swirl { animation: fade 1.6s ease-in-out infinite !important; }
+  .wizard .s2 { animation-delay: .4s !important; }
+  .wizard .s3 { animation-delay: .8s !important; }
+  .wizard .s4 { animation-delay: 1.2s !important; }
 }
 
 @media print {
-  .bar, .index, form, .material { display: none; }
+  .bar, .index, form, .material, .wizard { display: none; }
   .with-index { display: block; }
   .carousel-bar { display: none; }
   .overview { display: none; }
