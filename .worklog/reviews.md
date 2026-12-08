@@ -142,3 +142,16 @@ copy instead of a JSON round trip in the store (S6), and a typed reason on `Ment
 second half of S4). Codex also noted D9 was logged after its main commits, against the
 same-or-earlier rule; history is not rewritten here, so that stands. Full text:
 [reviews/6-rating-round4.md](reviews/6-rating-round4.md).
+
+## Rating round 5 (2026-12-08): after the round-4 fixes
+
+Same prompt as round 4, told what was fixed and what was not, and asked to verify each fix and judge
+the whole repo again.
+
+**Overall: 9/10.** Idiomatic Go went from 8 to 9, the HTTP layer from 8.5 to 9, tests from 8.5 to 9.
+
+Codex confirmed S1, S2, S3, S7 and S8 fixed, S4 partly fixed as stated, and found no regression from
+the fixes. Its remaining suggestions are the open items from round 4 (an explicit deep copy in the
+store, keeping form input after a validation error, a typed Mentor reason), a test that pauses a
+Tailor call to prove what survives a concurrent edit, and including the agent session logs.
+Full text: [reviews/7-rating-round5.md](reviews/7-rating-round5.md).

@@ -212,6 +212,6 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   the result. Ratings are in [reviews.md](reviews.md).
 - Round 4 (after D9) scored 8.5: it found a shared-variable bug in the new form adapter that the
   race detector could not see without concurrent requests. Fixed with a test that reproduces it;
-  see [reviews.md](reviews.md).
+  see [reviews.md](reviews.md). Round 5 confirmed the fixes: 9/10.
 - The brief's 200-line cap on this log was lifted by the organisers on day 2, so D9 is written in
   full rather than trimmed.
