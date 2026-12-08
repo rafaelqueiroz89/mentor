@@ -272,6 +272,13 @@ td.num { font-family: var(--mono); font-size: 14px; }
 .answer-text { font-size: 17px; line-height: 1.6; white-space: pre-line; margin: 0 0 10px; }
 .meta { font-size: 14px; color: var(--muted); }
 
+/* Focus wins over component colours, in both themes. */
+.index a.tab:focus-visible, .index a.tab:focus-visible .no,
+button.check:focus-visible, li.done button.check:focus-visible,
+.pip:focus-visible, .pip.done:focus-visible, .pip.next:focus-visible {
+  background: var(--yellow); color: var(--on-yellow); border-color: var(--ink);
+}
+
 /* Small screens: the side navigation becomes a row above the column */
 @media (max-width: 860px) {
   .mode .model { display: none; }
