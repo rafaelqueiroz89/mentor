@@ -25,9 +25,22 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!track || cards.length === 0) return;
     var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    // Only the shown card is reachable by Tab and by screen readers; the others are inert, so
+    // focus never jumps to an off-screen card. Without this script every card stays reachable.
+    var index = 0;
+    function activate(i) {
+      index = i;
+      cards.forEach(function (c, j) { c.inert = j !== i; });
+      pips.forEach(function (p, j) { p.classList.toggle("current", j === i); });
+      pos.textContent = "Step " + (i + 1) + " of " + cards.length;
+      prev.disabled = i === 0;
+      next.disabled = i === cards.length - 1;
+    }
     function show(i, smooth) {
       i = Math.max(0, Math.min(cards.length - 1, i));
+      activate(i);
       track.scrollTo({ left: cards[i].offsetLeft - cards[0].offsetLeft, behavior: smooth && !reduce ? "smooth" : "auto" });
+      return i;
     }
     function current() {
       var x = track.scrollLeft, best = 0;
@@ -36,33 +49,29 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       return best;
     }
-    function update() {
-      var i = current();
-      pos.textContent = "Step " + (i + 1) + " of " + cards.length;
-      prev.disabled = i === 0;
-      next.disabled = i === cards.length - 1;
-      pips.forEach(function (p, j) { p.classList.toggle("current", j === i); });
-    }
+    function update() { activate(current()); }
 
     nav.hidden = false;
-    prev.addEventListener("click", function () { show(current() - 1, true); });
-    next.addEventListener("click", function () { show(current() + 1, true); });
+    prev.addEventListener("click", function () { show(index - 1, true); });
+    next.addEventListener("click", function () { show(index + 1, true); });
     pips.forEach(function (p, j) {
       p.addEventListener("click", function (e) {
         e.preventDefault();
         show(j, true);
+        // The strip can sit above the fold on small screens: bring the card into view vertically too.
+        cards[j].scrollIntoView({ block: "nearest", inline: "start", behavior: reduce ? "auto" : "smooth" });
         cards[j].focus({ preventScroll: true });
         history.replaceState(null, "", p.getAttribute("href"));
       });
     });
     track.addEventListener("keydown", function (e) {
       if (e.target !== track) return;
-      if (e.key === "ArrowRight") { e.preventDefault(); show(current() + 1, true); }
-      if (e.key === "ArrowLeft") { e.preventDefault(); show(current() - 1, true); }
+      if (e.key === "ArrowRight") { e.preventDefault(); show(index + 1, true); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); show(index - 1, true); }
     });
     var timer;
     track.addEventListener("scroll", function () { clearTimeout(timer); timer = setTimeout(update, 60); });
-    window.addEventListener("resize", function () { show(current(), false); });
+    window.addEventListener("resize", function () { show(index, false); });
 
     var start = cards.findIndex(function (c) { return "#" + c.id === location.hash; });
     if (start < 0) start = cards.findIndex(function (c) { return c.classList.contains("next"); });

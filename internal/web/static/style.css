@@ -150,6 +150,7 @@ button.link { min-height: 0; padding: 0; box-shadow: none; background: none; col
 button.link:hover { background: none; color: var(--blue-dark); text-decoration-thickness: 3px; }
 form { margin: 0; }
 .inline { display: inline; }
+.print-only { display: none; }
 
 label { display: block; margin: 0 0 5px; font-size: 16px; font-weight: 700; color: var(--ink); }
 input, select {
@@ -306,6 +307,8 @@ button.check:focus-visible, li.done button.check:focus-visible,
   .bar, .index, form, .material { display: none; }
   .with-index { display: block; }
   .carousel-bar { display: none; }
+  .overview { display: none; }
+  .print-only { display: block; }
   .track { overflow: visible; }
   ol.steps { display: block; }
   ol.steps > li { margin-bottom: 12px; break-inside: avoid; }

@@ -36,7 +36,7 @@
         {{if or .OK (eq .Reason "stale")}}<p class="notice" role="status">{{.Notice}}</p>
         {{else}}<p class="notice warn" role="status">Fallback: {{.Notice}}, so this is the path from the skill graph. <time datetime="{{iso .At}}">{{clock .At}}</time></p>{{end}}
       {{end}}
-      {{if .Summary}}<details class="overview"><summary>Why this order: Mentor's overview</summary><p>{{.Summary}}</p></details>{{end}}
+      {{if .Summary}}<details class="overview"><summary>Why this order: Mentor's overview</summary><p>{{.Summary}}</p></details><p class="summary print-only">{{.Summary}}</p>{{end}}
 
       {{if $.Steps}}
       <div class="progress-line"><span>{{$p.Done}} of {{$p.Total}} steps done{{if $p.Complete}}. Path complete.{{end}}</span><span class="mono">{{$p.HoursLeft}} h left</span></div>
