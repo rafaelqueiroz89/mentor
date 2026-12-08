@@ -165,7 +165,7 @@ func TestHomeRemembersOnlyYou(t *testing.T) {
 	userURL := profileURL(t, resp)
 
 	page := get(t, me, ts.URL+"/")
-	for _, want := range []string{"Welcome back, Ada.", `class="wizard"`, "Finish setup", `href="` + strings.TrimPrefix(userURL, ts.URL) + `"`} {
+	for _, want := range []string{"Welcome back, Ada.", `class="wizard"`, `class="thinking" hidden`, "Finish setup", `href="` + strings.TrimPrefix(userURL, ts.URL) + `"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("returning home page lacks %q", want)
 		}

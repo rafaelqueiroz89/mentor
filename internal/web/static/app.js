@@ -1,14 +1,35 @@
 // Progressive enhancement only: every form and link works without this script.
 "use strict";
 document.addEventListener("DOMContentLoaded", function () {
-  // Mentor calls can take a few seconds, so forms marked data-busy show it instead of a frozen page.
+  // Mentor calls can take a few seconds, so forms marked data-busy show it instead of a frozen page:
+  // the wizard appears and casts until the response page replaces this one.
+  var thinking = document.querySelector(".thinking");
   document.querySelectorAll("form[data-busy]").forEach(function (form) {
     form.addEventListener("submit", function () {
       var button = form.querySelector("button");
-      if (!button) return;
-      button.disabled = true;
-      button.textContent = form.dataset.busy;
+      if (button) {
+        button.dataset.label = button.textContent;
+        button.disabled = true;
+        button.textContent = form.dataset.busy;
+      }
       form.setAttribute("aria-busy", "true");
+      if (thinking) {
+        thinking.querySelector(".thinking-text").textContent = form.dataset.busy.replace(/\.+$/, "");
+        thinking.hidden = false;
+      }
+    });
+  });
+  // Coming back with the browser's Back button can restore the page from cache with the overlay on.
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;
+    if (thinking) thinking.hidden = true;
+    document.querySelectorAll("form[aria-busy]").forEach(function (form) {
+      form.removeAttribute("aria-busy");
+      var button = form.querySelector("button");
+      if (button) {
+        button.disabled = false;
+        if (button.dataset.label) button.textContent = button.dataset.label;
+      }
     });
   });
 

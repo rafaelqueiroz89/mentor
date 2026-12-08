@@ -23,6 +23,13 @@
       {{template "content" .}}
     </main>
   </div>
+  {{/* Shown by app.js while a Mentor request runs; the next page load replaces it. */}}
+  <div class="thinking" hidden>
+    <div class="thinking-card" role="status" aria-live="polite">
+      {{template "wizard"}}
+      <p class="thinking-text">Mentor is thinking</p>
+    </div>
+  </div>
 </body>
 </html>{{end}}
 
