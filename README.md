@@ -12,6 +12,15 @@ tracks your progress, and uses Claude to tailor the path to you: what you can sk
 already know it from another language, and what is really new. When the LLM is missing, slow,
 down or wrong, Mentor keeps working on the deterministic path and says why.
 
+## Demo video
+
+[docs/demo.mp4](docs/demo.mp4) (2:09, no audio) is a screen recording of the running app with a
+made-up profile. Captions name each capability as it appears: the skill profile and goal, gap
+analysis (removing and adding a gap), the learning path, progress and the recompute after a
+change, and Mentor tailoring the path and answering a question with live Claude. The app is then
+restarted with `-fault error` to show the fallback when the Claude call fails. Long waits for
+Claude are sped up.
+
 ## The five capabilities
 
 | Capability | Where |

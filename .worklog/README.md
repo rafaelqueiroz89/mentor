@@ -286,3 +286,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   account/org/session ids and any key or token are replaced with placeholders, and the file was
   checked against every stored secret before commit. Long tool output is cut; images and the
   model's hidden reasoning are left out.
+- Demo video: [docs/demo.mp4](../docs/demo.mp4), 2:09. It was recorded from the real app in headless
+  Edge, driven over the DevTools protocol by a throwaway script, with a fresh demo profile (no
+  real data). Captions and the pink pointer are an overlay added only for the recording. Live
+  Claude for the agent scenes, then `-fault error` for the fallback; waits for Claude are sped up.
