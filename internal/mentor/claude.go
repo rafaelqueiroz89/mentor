@@ -96,7 +96,7 @@ func (c *Claude) Tailor(ctx context.Context, req Request) (Tailoring, error) {
 	}
 	var t Tailoring
 	if err := json.Unmarshal([]byte(text), &t); err != nil {
-		return Tailoring{}, fmt.Errorf("%w: not the expected JSON: %v", ErrInvalidOutput, err)
+		return Tailoring{}, &Error{Kind: ErrInvalidOutput, Detail: "not the expected JSON", Cause: err}
 	}
 	if err := Validate(t, req.Steps); err != nil {
 		return Tailoring{}, err
@@ -119,7 +119,7 @@ func (c *Claude) Ask(ctx context.Context, req Request, question string) (string,
 	}
 	text = strings.TrimSpace(text)
 	if text == "" || len(text) > MaxAnswerLen {
-		return "", fmt.Errorf("%w: answer is empty or longer than %d chars", ErrInvalidOutput, MaxAnswerLen)
+		return "", invalidf("answer is empty or longer than %d chars", MaxAnswerLen)
 	}
 	return text, nil
 }
@@ -142,19 +142,19 @@ func (c *Claude) call(ctx context.Context, op, system, user string, maxTokens in
 		var apiErr *anthropic.Error
 		if errors.As(err, &apiErr) {
 			c.log.Warn("claude API error", "op", op, "status", apiErr.StatusCode, "request_id", apiErr.RequestID)
-			return "", fmt.Errorf("claude %s: HTTP %d: %w", op, apiErr.StatusCode, ErrUnavailable)
+			return "", &Error{Op: "claude " + op, Kind: ErrUnavailable, Detail: fmt.Sprintf("HTTP %d", apiErr.StatusCode)}
 		}
 		c.log.Warn("claude transport error", "op", op, "err", err)
-		return "", fmt.Errorf("claude %s: network error: %w", op, ErrUnavailable)
+		return "", &Error{Op: "claude " + op, Kind: ErrUnavailable, Detail: "network error"}
 	}
 
 	c.log.Info("claude call", "op", op, "model", c.model, "stop_reason", msg.StopReason,
 		"input_tokens", msg.Usage.InputTokens, "output_tokens", msg.Usage.OutputTokens)
 	switch msg.StopReason {
 	case anthropic.StopReasonRefusal:
-		return "", fmt.Errorf("claude %s: %w: the model declined", op, ErrInvalidOutput)
+		return "", &Error{Op: "claude " + op, Kind: ErrInvalidOutput, Detail: "the model declined"}
 	case anthropic.StopReasonMaxTokens:
-		return "", fmt.Errorf("claude %s: %w: answer was cut off", op, ErrInvalidOutput)
+		return "", &Error{Op: "claude " + op, Kind: ErrInvalidOutput, Detail: "answer was cut off"}
 	}
 	var b strings.Builder
 	for _, block := range msg.Content {

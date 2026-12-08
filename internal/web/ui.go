@@ -119,15 +119,18 @@ func withFlash(u *url.URL, msg string) *url.URL {
 type formHandler func(r *http.Request) error
 
 // form parses the body before h runs, so a malformed or oversized form never changes state, then
-// redirects (POST, redirect, GET) to the page the form names in "next", or to next by default.
-func (s *Server) form(next string, h formHandler) http.Handler {
+// redirects (POST, redirect, GET) to the page the form names in "next", or to def by default.
+func (s *Server) form(def string, h formHandler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		err := parseForm(r)
 		if err == nil {
 			err = h(r)
 		}
-		if _, ok := returnTo[r.PostForm.Get("next")]; ok {
-			next = r.PostForm.Get("next")
+		next := def // per request: the handler is shared by every request on its route
+		if v := r.PostForm.Get("next"); v != "" {
+			if _, ok := returnTo[v]; ok {
+				next = v
+			}
 		}
 		s.back(w, r, err, next)
 	})
@@ -255,6 +258,27 @@ func (s *Server) uiCreateUser(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, userURL(u.ID, returnTo["setup-skills"]).String(), http.StatusSeeOther)
 }
 
+// emptyReason says why a path has no steps.
+type emptyReason string
+
+const (
+	notEmpty       emptyReason = ""
+	emptyRemoved   emptyReason = "removed"   // the user took the remaining gaps off the list
+	emptySatisfied emptyReason = "satisfied" // the user already has every skill the goal needs
+)
+
+// whyEmpty explains an empty path; removed lists the gaps the user took off the list.
+func whyEmpty(steps int, removed []skills.Skill) emptyReason {
+	switch {
+	case steps > 0:
+		return notEmpty
+	case len(removed) > 0:
+		return emptyRemoved
+	default:
+		return emptySatisfied
+	}
+}
+
 type skillRow struct {
 	ID    int
 	Name  string
@@ -283,6 +307,7 @@ type userPage struct {
 	Steps     []stepRow
 	Progress  app.Progress
 	Timeout   string
+	Empty     emptyReason // why Steps is empty, if it is
 
 	Tab     tab           // dashboard: the open tab
 	Tabs    []tab         // dashboard: every tab, in order
@@ -319,6 +344,7 @@ func (s *Server) userModel(r *http.Request, u profile.User) userPage {
 			p.Steps = append(p.Steps, stepRow{Step: st, Index: i + 1, IsNext: hasNext && st.SkillID == next.SkillID})
 		}
 	}
+	p.Empty = whyEmpty(len(p.Steps), p.Removed)
 	return p
 }
 

@@ -72,8 +72,7 @@
     </li>
     {{end}}
   </ol>
-  {{else if $.Removed}}<p class="empty">Your path is empty because you removed the remaining gaps. Restore one in the <a href="/u/{{$id}}?tab=gaps">Gaps</a> tab to continue.</p>
-  {{else}}<p class="empty">Nothing to learn: you already have every skill this goal needs. &#127881;</p>{{end}}
+  {{else}}{{template "emptyPath" $}}{{end}}
 </section>
 {{end}}
 

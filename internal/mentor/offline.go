@@ -62,7 +62,7 @@ func (f Faulty) Tailor(ctx context.Context, req Request) (Tailoring, error) {
 		<-ctx.Done()
 		return Tailoring{}, fmt.Errorf("tailor (injected): %w", ctx.Err())
 	case FaultError:
-		return Tailoring{}, fmt.Errorf("tailor (injected): HTTP 529: %w", ErrUnavailable)
+		return Tailoring{}, &Error{Op: "tailor (injected)", Kind: ErrUnavailable, Detail: "HTTP 529"}
 	case FaultInvalid:
 		// Drop the last step: the kind of mistake validation exists to catch.
 		t := Tailoring{Summary: "Injected invalid answer."}
@@ -84,9 +84,9 @@ func (f Faulty) Ask(ctx context.Context, req Request, q string) (string, error) 
 		<-ctx.Done()
 		return "", fmt.Errorf("ask (injected): %w", ctx.Err())
 	case FaultError:
-		return "", fmt.Errorf("ask (injected): HTTP 529: %w", ErrUnavailable)
+		return "", &Error{Op: "ask (injected)", Kind: ErrUnavailable, Detail: "HTTP 529"}
 	case FaultInvalid:
-		return "", fmt.Errorf("ask (injected): %w: empty answer", ErrInvalidOutput)
+		return "", &Error{Op: "ask (injected)", Kind: ErrInvalidOutput, Detail: "empty answer"}
 	}
 	return f.next().Ask(ctx, req, q)
 }

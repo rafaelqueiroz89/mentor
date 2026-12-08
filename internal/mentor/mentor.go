@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -20,6 +19,44 @@ var (
 	ErrInvalidOutput = errors.New("mentor returned invalid output")
 	ErrUnavailable   = errors.New("mentor is unavailable")
 )
+
+// Error is an Advisor failure that carries a short detail safe to show users, such as
+// "HTTP 529" or "skill 7 listed twice". It matches its Kind (ErrInvalidOutput or
+// ErrUnavailable) and its Cause with errors.Is.
+type Error struct {
+	Op     string // what was being done, for logs, e.g. "claude tailor"; may be empty
+	Kind   error  // the sentinel: ErrInvalidOutput or ErrUnavailable
+	Detail string // user-safe detail
+	Cause  error  // underlying error, for logs only; may be nil
+}
+
+func (e *Error) Error() string {
+	var b strings.Builder
+	if e.Op != "" {
+		b.WriteString(e.Op + ": ")
+	}
+	b.WriteString(e.Kind.Error())
+	if e.Detail != "" {
+		b.WriteString(": " + e.Detail)
+	}
+	if e.Cause != nil {
+		b.WriteString(": " + e.Cause.Error())
+	}
+	return b.String()
+}
+
+// Unwrap exposes both the sentinel and the cause to errors.Is and errors.As.
+func (e *Error) Unwrap() []error {
+	if e.Cause == nil {
+		return []error{e.Kind}
+	}
+	return []error{e.Kind, e.Cause}
+}
+
+// invalidf reports model output that failed validation.
+func invalidf(format string, args ...any) error {
+	return &Error{Kind: ErrInvalidOutput, Detail: fmt.Sprintf(format, args...)}
+}
 
 // KnownSkill is a skill the user has, by name, as the model sees it.
 type KnownSkill struct {
@@ -79,10 +116,10 @@ const (
 // and annotate; it may not add, drop or invent skills, or break the graph's order.
 func Validate(t Tailoring, path []PathStep) error {
 	if len(t.Steps) != len(path) {
-		return fmt.Errorf("%w: got %d steps, want %d", ErrInvalidOutput, len(t.Steps), len(path))
+		return invalidf("got %d steps, want %d", len(t.Steps), len(path))
 	}
 	if len(t.Summary) > MaxSummaryLen {
-		return fmt.Errorf("%w: summary is %d chars, max %d", ErrInvalidOutput, len(t.Summary), MaxSummaryLen)
+		return invalidf("summary is %d chars, max %d", len(t.Summary), MaxSummaryLen)
 	}
 	byID := make(map[int]PathStep, len(path))
 	for _, s := range path {
@@ -94,21 +131,20 @@ func Validate(t Tailoring, path []PathStep) error {
 		_, dup := pos[ts.SkillID]
 		switch {
 		case !onPath:
-			return fmt.Errorf("%w: skill %d is not on the path", ErrInvalidOutput, ts.SkillID)
+			return invalidf("skill %d is not on the path", ts.SkillID)
 		case dup:
-			return fmt.Errorf("%w: skill %d listed twice", ErrInvalidOutput, ts.SkillID)
+			return invalidf("skill %d listed twice", ts.SkillID)
 		case ts.Hours < 1 || ts.Hours > MaxStepHours:
-			return fmt.Errorf("%w: skill %d has %d hours, want 1-%d", ErrInvalidOutput, ts.SkillID, ts.Hours, MaxStepHours)
+			return invalidf("skill %d has %d hours, want 1-%d", ts.SkillID, ts.Hours, MaxStepHours)
 		case len(ts.Note) > MaxNoteLen:
-			return fmt.Errorf("%w: note for skill %d is too long", ErrInvalidOutput, ts.SkillID)
+			return invalidf("note for skill %d is too long", ts.SkillID)
 		}
 		pos[ts.SkillID] = i
 	}
 	for _, s := range path {
 		for _, pre := range s.Prerequisites {
 			if p, ok := pos[pre]; ok && p > pos[s.SkillID] {
-				return fmt.Errorf("%w: %s placed before its prerequisite %s",
-					ErrInvalidOutput, s.Name, byID[pre].Name)
+				return invalidf("%s placed before its prerequisite %s", s.Name, byID[pre].Name)
 			}
 		}
 	}
@@ -160,27 +196,10 @@ func Classify(err error) Reason {
 	}
 }
 
-var httpStatus = regexp.MustCompile(`HTTP \d{3}`)
-
-// Detail extracts a short, user-safe detail from an Advisor error: the validation failure for
-// invalid output, or the HTTP status for an API failure. It returns "" when there is none.
+// Detail returns the user-safe detail of an Advisor error (see Error), or "" when it has none.
 func Detail(err error) string {
-	if err == nil {
-		return ""
-	}
-	msg := err.Error()
-	switch Classify(err) {
-	case ReasonInvalid:
-		if _, after, ok := strings.Cut(msg, ErrInvalidOutput.Error()+": "); ok {
-			return after
-		}
-	case ReasonAPI:
-		if m := httpStatus.FindString(msg); m != "" {
-			return m
-		}
-		if strings.Contains(msg, "network error") {
-			return "network error"
-		}
+	if e, ok := errors.AsType[*Error](err); ok {
+		return e.Detail
 	}
 	return ""
 }

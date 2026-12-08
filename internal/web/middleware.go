@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"log/slog"
 	"net"
@@ -22,15 +23,27 @@ func chain(h http.Handler, mw ...middleware) http.Handler {
 	return h
 }
 
-// statusRecorder captures the response status for the access log.
+// statusRecorder captures the response status the client received, for the access log.
 type statusRecorder struct {
 	http.ResponseWriter
-	status int
+	status int // 0 until the final header is written
 }
 
+// WriteHeader records the first final (non-1xx) status; later calls are ignored by net/http
+// too, so recording them would log a status the client never saw.
 func (r *statusRecorder) WriteHeader(code int) {
-	r.status = code
+	if r.status == 0 && code >= 200 {
+		r.status = code
+	}
 	r.ResponseWriter.WriteHeader(code)
+}
+
+// Write implies a 200 when no header was written, as net/http does.
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return r.ResponseWriter.Write(b)
 }
 
 // Unwrap lets http.ResponseController reach the underlying writer.
@@ -39,11 +52,11 @@ func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter 
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		rec := &statusRecorder{ResponseWriter: w}
 		next.ServeHTTP(rec, r)
 		s.log.LogAttrs(r.Context(), slog.LevelInfo, "http",
 			slog.String("method", r.Method), slog.String("path", r.URL.Path),
-			slog.Int("status", rec.status), slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
+			slog.Int("status", cmp.Or(rec.status, http.StatusOK)), slog.Duration("elapsed", time.Since(start).Round(time.Millisecond)))
 	})
 }
 

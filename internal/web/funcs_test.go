@@ -1,6 +1,14 @@
 package web
 
-import "testing"
+import (
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/rafaelqueiroz89/mentor/internal/skills"
+)
 
 func TestInitials(t *testing.T) {
 	tests := map[string]string{
@@ -69,5 +77,64 @@ func TestUserURL(t *testing.T) {
 		if got := u.String(); got != tt.want {
 			t.Errorf("next %q: got %s, want %s", tt.next, got, tt.want)
 		}
+	}
+}
+
+func TestWhyEmpty(t *testing.T) {
+	removed := []skills.Skill{{ID: 52, Name: "Golang"}}
+	tests := []struct {
+		steps   int
+		removed []skills.Skill
+		want    emptyReason
+	}{
+		{3, nil, notEmpty},
+		{3, removed, notEmpty},
+		{0, removed, emptyRemoved},
+		{0, nil, emptySatisfied},
+	}
+	for _, tt := range tests {
+		if got := whyEmpty(tt.steps, tt.removed); got != tt.want {
+			t.Errorf("whyEmpty(%d, %v) = %q, want %q", tt.steps, tt.removed, got, tt.want)
+		}
+	}
+}
+
+func TestStatusRecorder(t *testing.T) {
+	tests := []struct {
+		name  string
+		write func(w http.ResponseWriter)
+		want  int
+	}{
+		{"implicit 200 on write", func(w http.ResponseWriter) { w.Write([]byte("hi")) }, http.StatusOK},
+		{"explicit status", func(w http.ResponseWriter) { w.WriteHeader(http.StatusTeapot) }, http.StatusTeapot},
+		{"second WriteHeader ignored", func(w http.ResponseWriter) {
+			w.WriteHeader(http.StatusNotFound)
+			w.WriteHeader(http.StatusOK)
+		}, http.StatusNotFound},
+		{"informational then final", func(w http.ResponseWriter) {
+			w.WriteHeader(http.StatusEarlyHints)
+			w.WriteHeader(http.StatusCreated)
+		}, http.StatusCreated},
+		{"nothing written", func(http.ResponseWriter) {}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &statusRecorder{ResponseWriter: httptest.NewRecorder()}
+			tt.write(rec)
+			if rec.status != tt.want {
+				t.Errorf("status = %d, want %d", rec.status, tt.want)
+			}
+		})
+	}
+}
+
+func TestPanicIsLoggedWith500(t *testing.T) {
+	var logs strings.Builder
+	s := &Server{log: slog.New(slog.NewTextHandler(&logs, nil))}
+	h := chain(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("boom") }), s.logRequests, s.recoverer)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/x", nil))
+	if w.Code != http.StatusInternalServerError || !strings.Contains(logs.String(), "status=500") {
+		t.Errorf("code %d, logs %q", w.Code, logs.String())
 	}
 }

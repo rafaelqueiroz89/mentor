@@ -135,8 +135,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))
 
 	return chain(mux,
+		s.logRequests, // outermost, so a recovered panic is logged with its 500
 		s.recoverer,
-		s.logRequests,
 		securityHeaders,
 		allowHosts(s.opts.Hosts),
 		sameOrigin,

@@ -45,7 +45,7 @@
       {{range .Steps}}<li><span class="preview-no">{{.Index}}</span><span class="step-name">{{.Name}}</span><span class="hours">{{.Hours}}h</span></li>{{end}}
     </ol>
     {{else}}
-    <p class="empty">You already have every skill this goal needs. &#127881; Pick a bigger goal or add a skill to learn from the dashboard.</p>
+    {{template "emptyPath" .}}
     {{end}}
     <div class="wizard-nav">
       <a class="button" href="/u/{{$id}}/setup?step=goal">&larr; Change goal</a>

@@ -100,3 +100,9 @@
   </form>
 </div>
 {{end}}
+
+{{/* emptyPath explains a path with no steps; the page model decides why (userPage.Empty). */}}
+{{define "emptyPath"}}
+{{if eq .Empty "removed"}}<p class="empty">Your path is empty because you removed the remaining gaps. Restore one in the <a href="/u/{{.User.ID}}?tab=gaps">Gaps</a> tab to continue.</p>
+{{else}}<p class="empty">Nothing to learn: you already have every skill this goal needs. &#127881;</p>{{end}}
+{{end}}

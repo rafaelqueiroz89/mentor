@@ -3,7 +3,6 @@ package web_test
 import (
 	"io"
 	"net/http"
-	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"testing"
@@ -147,16 +146,14 @@ func TestFormNextIsWhitelisted(t *testing.T) {
 func TestHomeRemembersOnlyYou(t *testing.T) {
 	ts := newServer(t, mentoradv.Offline{})
 	// Someone else, in another browser.
-	other := ts.Client()
-	other.Jar, _ = cookiejar.New(nil)
+	other := newBrowser(t, ts)
 	resp, err := other.PostForm(ts.URL+"/users", url.Values{"name": {"Linus"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
 
-	me := ts.Client()
-	me.Jar, _ = cookiejar.New(nil)
+	me := newBrowser(t, ts)
 	if page := get(t, me, ts.URL+"/"); !strings.Contains(page, "Start my path") || strings.Contains(page, "Linus") {
 		t.Error("a new visitor should see the sign-up form and nobody else's profile")
 	}
@@ -200,6 +197,9 @@ func TestHomeRemembersOnlyYou(t *testing.T) {
 	}
 	if page := get(t, me, userURL); !strings.Contains(page, "Ada") {
 		t.Error("forgetting must not delete the profile")
+	}
+	if page := get(t, other, ts.URL+"/"); !strings.Contains(page, "Welcome back") || !strings.Contains(page, "Linus") {
+		t.Error("forgetting in one browser must not affect another")
 	}
 }
 

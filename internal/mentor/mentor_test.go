@@ -321,3 +321,31 @@ func TestClaudeRetriesOnce(t *testing.T) {
 		t.Errorf("Ask() on overload error = %v, want an API error naming HTTP 529", err)
 	}
 }
+
+func TestErrorCarriesDetail(t *testing.T) {
+	cause := errors.New("connection reset")
+	tests := []struct {
+		name       string
+		err        error
+		kind       error
+		reason     mentor.Reason
+		detail     string
+		causeFound bool
+	}{
+		{"api status", fmt.Errorf("tailor: %w", &mentor.Error{Op: "claude tailor", Kind: mentor.ErrUnavailable, Detail: "HTTP 529"}),
+			mentor.ErrUnavailable, mentor.ReasonAPI, "HTTP 529", false},
+		{"invalid with cause", &mentor.Error{Kind: mentor.ErrInvalidOutput, Detail: "not the expected JSON", Cause: cause},
+			mentor.ErrInvalidOutput, mentor.ReasonInvalid, "not the expected JSON", true},
+		{"plain sentinel has no detail", fmt.Errorf("x: %w", mentor.ErrDisabled), mentor.ErrDisabled, mentor.ReasonDisabled, "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !errors.Is(tt.err, tt.kind) || mentor.Classify(tt.err) != tt.reason || mentor.Detail(tt.err) != tt.detail {
+				t.Errorf("Is=%v Classify=%q Detail=%q", errors.Is(tt.err, tt.kind), mentor.Classify(tt.err), mentor.Detail(tt.err))
+			}
+			if errors.Is(tt.err, cause) != tt.causeFound {
+				t.Errorf("errors.Is(cause) = %v", !tt.causeFound)
+			}
+		})
+	}
+}
