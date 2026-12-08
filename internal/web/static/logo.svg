@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MyMentor">
-  <style>path{fill:#0b0c0e}.star{fill:#ffcc00}@media (prefers-color-scheme:dark){path{fill:#eef1f4}}</style>
+  <style>path{fill:#0b0c0e}.star{fill:#ff90e8}@media (prefers-color-scheme:dark){path{fill:#eef1f4}}</style>
   <path d="M33 4c-3 6-1 9 3 12-5 10-9 22-12 34h22c-2-9-4-19-7-28 3-1 6-3 7-6-6 2-10 0-13-12z"/>
   <path d="M8 52c0-4 12-7 27-7s27 3 27 7-12 7-27 7S8 56 8 52z"/>
   <path class="star" d="M31 29l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z"/>

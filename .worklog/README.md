@@ -247,6 +247,22 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   flagged faint checkbox borders and dimmed done steps; the final stylesheet has neither.
 - **Commits:** see `git log --grep="Decision: D11"`
 
+### D12. Gumroad's look and feel
+
+- **When:** day 2, the evening before the deadline
+- **Area:** UI
+- **Context:** After D11 I asked for Gumroad's look and feel instead.
+- **Options considered:** keep the D11 task-list style; adopt Gumroad's visual language.
+- **Choice:** Claude read Gumroad's computed styles and rebuilt the stylesheet on them: off-white
+  page (#f4f4f0), white cards with 1px black borders and rounded corners, regular-weight geometric
+  sans (Avenir where installed; Gumroad's own font is licensed, so only its fallback stack is used),
+  black primary buttons, pink (#ff90e8) and yellow (#ffc900) accents, and the element that lifts
+  with a hard 4px black shadow on hover. Layout, carousel, labels and accessibility hooks from D11
+  are unchanged; no logo, artwork or copy was taken. Dark mode inverts to black with white rules.
+- **Why:** my call on look and feel. Trade-off: the hover lift is motion, so it is off under
+  `prefers-reduced-motion`.
+- **Commits:** see `git log --grep="Decision: D12"`
+
 ## Anything else
 
 - Every meaningful change was reviewed by Claude and Codex independently, then reconciled in a
