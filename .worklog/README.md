@@ -205,7 +205,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   material and to videos.
 - **Options considered:** let Claude return URLs; curate links by hand; for videos, store
   video links per skill, or link a YouTube search.
-- **Choice:** `resources.json` holds hand-curated official links (docs, specs, RFCs) for 87 of the
+- **Choice:** `resources.json` holds hand-curated official links (docs, specs, RFCs) for 84 of the
   100 skills, embedded like `skills.json` and validated at startup (known skill, https, a title).
   Broad topics with no official source (Design, QA, DevOps) get none rather than a guess. Every
   URL was fetched once to check it responds. Videos are a YouTube search, never a video id. When
@@ -215,7 +215,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   costs trust. A search cannot go dead, and the tailored query is where the LLM adds value.
   Trade-off: links can move; the startup check catches typos, not moved pages.
 - **Agent's role:** I asked for "official links" and "suggested YouTube videos"; Claude proposed
-  searches instead of video ids, checked all 99 URLs, fixed 10 that had moved, and ran the
+  searches instead of video ids, checked all 95 URLs, fixed 10 that had moved, and ran the
   tailoring live (the first live call returned 1 of 11 steps and was correctly discarded).
 - **Commits:** see `git log --grep="Decision: D10"`
 
