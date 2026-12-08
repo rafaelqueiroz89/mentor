@@ -11,7 +11,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 | Interface (API, CLI, UI, other) | REST API + server-rendered web UI (`html/template`) |
 | Coding agent(s) and model(s) | Claude Code (Claude Opus 5.5); Codex as independent reviewer via `/myskills-review` |
 | LLM used in the agent feature | Claude API, `claude-opus-5-5`, via the official Go SDK |
-| Extensions built, if any | REST API alongside the UI; on-demand fault injection (`MENTOR_FAULT`) to show each LLM failure mode; Origin check and loopback default; pre-commit secret-scan hook with its own test; strict CSP and Host allow-list; accessible, dark-mode, mobile-friendly UI; CI with the race detector; opt-in live Claude test |
+| Extensions built, if any | Shown in the demo video: setup wizard and tabbed dashboard; path as a carousel of step cards; curated official docs and a tailored YouTube search per step; on-demand fault injection (`-fault`) to show each LLM failure; a CSS-animated wizard on the home page and while Mentor is thinking; dark mode. Also built: a REST API alongside the UI; strict CSP, Origin check, Host allow-list and loopback default; a pre-commit secret-scan hook with its own test; CI with the race detector; an opt-in live Claude test |
 
 ## Decisions
 
@@ -68,7 +68,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   which is exactly the gap the LLM fills (D5).
 - **Agent's role:** the agent drafted the rules and the per-step explanation text so the
   demo can show why an estimate is low; I approved them as part of the plan.
-- **Commits:** `0351cb4`
+- **Commits:** `0351cb4`, `5085f74`
 - **Looking back:** Same choice. With more time: per-skill base hours instead of two flat values.
 
 ### D4. Official Anthropic Go SDK instead of hand-rolled HTTP
@@ -107,7 +107,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Agent's role:** the agent proposed the contract and the fault injector; tests drive a fake
   Messages API through success, invalid JSON, wrong order, refusal, truncation, HTTP error and
   timeout.
-- **Commits:** `5f613b1`, `1cc4c4f`
+- **Commits:** `5f613b1`, `1cc4c4f`, `5085f74`
 - **Looking back:** Same choice. The validator caught a real class of bug in review (order and missing steps); a next step would be letting Mentor propose extra skills as suggestions the user accepts.
 
 ### D6. One server-rendered page per user, forms only, API alongside
@@ -129,7 +129,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   Trade-off: full page reloads, fine for this scale.
 - **Agent's role:** the agent built both layers on the same `app.Service` and drove the UI in a
   browser to check the fallback banner before committing.
-- **Commits:** `4636930`, `e402a7b`
+- **Commits:** `4636930`, `5e803d6`
 - **Looking back:** Same choice. With more time: HTMX-style partial updates instead of full reloads.
 
 ### D7. Treat the browser as hostile and the UI as part of the product
@@ -152,7 +152,7 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   dependency. Trade-off: a custom hostname or a TLS proxy needs the Host list adjusted.
 - **Agent's role:** Codex rated the repo and listed what kept it from 9/10; Claude implemented
   the changes, checked the UI at 375px in dark mode, and Codex re-rated the result.
-- **Commits:** `a517327`, `c105e5c`, `99279e7`
+- **Commits:** `8ec17bc` (tagged); the work itself is in `a517327`, `c105e5c`, `99279e7`, which predate the entry and carry no trailer (see the note at the end)
 - **Looking back:** Should have started with the CSP: it forced the cleaner template structure.
 
 ### D8. Gap removals keep their provenance; empty paths say why
@@ -167,7 +167,11 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   as removed; Restore only clears that record. The planner reports which removals actually empty
   the path, and the UI, API and fallback answer use that. UI forms must be URL-encoded (or empty).
 - **Why:** keeps the stored data minimal and every operation reversible. Trade-off: none found.
-- **Commits:** see `git log --grep="Decision: D8"`
+- **Agent's role:** Codex's second rating found the Restore bug and the ambiguous empty path.
+  Claude reproduced both in tests first, weighed the two options, and implemented the second.
+- **Commits:** `2c012e6`
+- **Looking back:** same choice. A test over random add, remove and restore sequences would have
+  caught it before the review did.
 
 ### D9. A first-use wizard, a tabbed dashboard, and a home page that knows only you
 
@@ -192,7 +196,8 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   organisers said idiom is scored, I asked for an idiom pass: Claude replaced string-built URLs
   with `net/url`, stringly-typed tabs with typed constants, template arithmetic (`list`, `inc`)
   with a Go-side stepper model, and mode-string sniffing with an explicit `Options.Live`.
-- **Commits:** `61d5865`, `6b136ff`, `d5f139a`, then see `git log --grep="Decision: D9"`
+- **Commits:** `8834a25` (tagged); the first UI work is in `61d5865`, `6b136ff`, `d5f139a`, which
+  predate the entry and carry no trailer (see the note at the end)
 - **Looking back:** I should have used the app as a newcomer before asking for ratings: the
   reviews scored the code well and missed that the first screen made no sense.
 
@@ -216,7 +221,9 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Agent's role:** I asked for "official links" and "suggested YouTube videos"; Claude proposed
   searches instead of video ids, checked all 95 URLs, fixed 10 that had moved, and ran the
   tailoring live (the first live call returned 1 of 11 steps and was correctly discarded).
-- **Commits:** see `git log --grep="Decision: D10"`
+- **Commits:** `02cb855`
+- **Looking back:** same choice. With more time, a scheduled job that re-checks every link, since
+  the startup check catches typos but not pages that moved.
 
 ### D11. A task-list design instead of a generated-looking one
 
@@ -245,7 +252,9 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   Claude searched, compared the references, rewrote the CSS and templates, kept every label and
   accessibility hook, and checked light, dark and a 375px viewport. Codex's review of the first redo
   flagged faint checkbox borders and dimmed done steps; the final stylesheet has neither.
-- **Commits:** see `git log --grep="Decision: D11"`
+- **Commits:** `44e0a2c`, `d8b0ed7`, `c4db107`
+- **Looking back:** the structure (carousel, status tags, focus handling) survived into D12; only
+  the styling changed. Next time I would pick a visual reference before the first redesign.
 
 ### D12. Gumroad's look and feel
 
@@ -261,7 +270,13 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   are unchanged; no logo, artwork or copy was taken. Dark mode inverts to black with white rules.
 - **Why:** my call on look and feel. Trade-off: the hover lift is motion, so it is off under
   `prefers-reduced-motion`.
-- **Commits:** see `git log --grep="Decision: D12"`
+- **Agent's role:** I named the reference and asked for its look and feel; Claude read the live
+  site's computed styles in a browser, rebuilt the stylesheet, and Codex reviewed it with no
+  findings. At my request Claude then added a wizard beside "Welcome back" and as the overlay
+  while Mentor is thinking: inline SVG animated in CSS (`c69b8e9`, `2506819`, `c73d352`).
+- **Commits:** `e1fe3b1`
+- **Looking back:** borrowing a known product's visual language was the quickest way to stop the
+  UI looking generated. With more time I would grow a look of its own from it.
 
 ## Anything else
 
@@ -290,3 +305,6 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   Edge, driven over the DevTools protocol by a throwaway script, with a fresh demo profile (no
   real data). Captions and the pink pointer are an overlay added only for the recording. Live
   Claude for the agent scenes, then `-fault error` for the fallback; waits for Claude are sped up.
+- Traceability: D7 and D9 were logged minutes to an hour after their first code commits
+  (`a517327`, `c105e5c`, `99279e7`; `61d5865`, `6b136ff`, `d5f139a`), and those commits carry no
+  trailer. The history was left as it is rather than rewritten; each entry names those commits.
