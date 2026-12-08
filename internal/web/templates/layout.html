@@ -14,7 +14,7 @@
   <header class="bar">
     <div class="site top">
       <a class="brand" href="/">{{template "hat"}}MyMentor</a>
-      <span class="mode" title="How Mentor's LLM is configured">{{.Mode}}<span class="state{{if .Live}} live{{end}}">{{if .Live}}live{{else}}offline{{end}}</span></span>
+      <span class="mode" title="How Mentor's LLM is configured"><span class="model">{{.Mode}}</span><span class="state{{if .Live}} live{{end}}">{{if .Live}}live{{else}}offline{{end}}</span></span>
     </div>
   </header>
   <div class="site">

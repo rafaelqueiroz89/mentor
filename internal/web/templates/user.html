@@ -36,16 +36,31 @@
         {{if or .OK (eq .Reason "stale")}}<p class="notice" role="status">{{.Notice}}</p>
         {{else}}<p class="notice warn" role="status">Fallback: {{.Notice}}, so this is the path from the skill graph. <time datetime="{{iso .At}}">{{clock .At}}</time></p>{{end}}
       {{end}}
-      {{if .Summary}}<p class="summary">{{.Summary}}</p>{{end}}
+      {{if .Summary}}<details class="overview"><summary>Why this order: Mentor's overview</summary><p>{{.Summary}}</p></details>{{end}}
 
       {{if $.Steps}}
       <div class="progress-line"><span>{{$p.Done}} of {{$p.Total}} steps done{{if $p.Complete}}. Path complete.{{end}}</span><span class="mono">{{$p.HoursLeft}} h left</span></div>
       <label for="progress" class="sr-only">Path progress</label>
       <progress id="progress" max="{{$p.Total}}" value="{{$p.Done}}">{{pct $p.Done $p.Total}}%</progress>
 
+      {{/* A carousel of step cards: it scrolls sideways with snap points, and the strip jumps to any
+           step. app.js adds the arrow buttons and opens at the next step; without it, the strip
+           links and sideways scrolling still work. */}}
+      <div class="carousel" data-carousel>
+        <div class="carousel-bar">
+          <ol class="strip" aria-label="Jump to a step">
+            {{range $.Steps}}<li><a class="pip{{if .Done}} done{{else if .IsNext}} next{{end}}" href="#step-{{.SkillID}}" title="{{.Name}}"><span class="sr-only">Step </span>{{.Index}}<span class="sr-only">: {{.Name}}{{if .Done}}, done{{else if .IsNext}}, next{{end}}</span></a></li>{{end}}
+          </ol>
+          <div class="carousel-nav" hidden>
+            <button type="button" data-dir="-1" aria-label="Previous step">&larr;</button>
+            <span class="pos mono" aria-live="polite"></span>
+            <button type="button" data-dir="1" aria-label="Next step">&rarr;</button>
+          </div>
+        </div>
+        <div class="track" tabindex="0" role="region" aria-label="Steps of the learning path; scroll sideways or use the step numbers">
       <ol class="steps">
         {{range $.Steps}}
-        <li id="step-{{.SkillID}}" class="{{if .Done}}done{{end}}{{if .IsNext}} next{{end}}"{{if .IsNext}} aria-current="step"{{end}}>
+        <li id="step-{{.SkillID}}" tabindex="-1" class="{{if .Done}}done{{end}}{{if .IsNext}} next{{end}}"{{if .IsNext}} aria-current="step"{{end}}>
           <form method="post" action="/u/{{$id}}/steps/{{.SkillID}}/toggle">
             <input type="hidden" name="done" value="{{if .Done}}false{{else}}true{{end}}">
             <button class="check" aria-pressed="{{.Done}}" aria-label="{{.Name}} done">{{if .Done}}&#10003;{{end}}</button>
@@ -60,6 +75,8 @@
         </li>
         {{end}}
       </ol>
+        </div>
+      </div>
       {{else}}{{template "emptyPath" $}}{{end}}
     </section>
     {{end}}

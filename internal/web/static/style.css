@@ -47,7 +47,9 @@
 
 /* Base */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* No visible scrollbars: the page still scrolls with the wheel, touch and keyboard. */
+html { -webkit-text-size-adjust: 100%; scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 var(--sans); }
 h1, h2, h3 { font-weight: 800; line-height: 1.15; letter-spacing: -0.015em; margin: 0; }
 h1 { font-size: clamp(30px, 4.4vw, 44px); }
@@ -96,15 +98,15 @@ main:focus { outline: none; box-shadow: none; }
 .index .count { margin-left: auto; min-width: 26px; padding: 2px 6px; text-align: center; font: 700 12px/1.3 var(--sans); background: var(--ink); color: var(--page); }
 
 /* Person header */
-.who { margin-bottom: 32px; }
+.who { margin-bottom: 22px; }
 .who h1 { margin-bottom: 6px; }
 .goal-line { font-size: 19px; color: var(--muted); margin: 0; }
 .goal-line strong { color: var(--ink); }
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 20px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.facts div { display: flex; flex-direction: column; padding: 12px 12px 12px 0; }
+.facts div { display: flex; flex-direction: column; padding: 8px 12px 8px 0; }
 .facts div + div { padding-left: 14px; border-left: 1px solid var(--line); }
 .facts dt { margin: 0; font-size: 14px; color: var(--muted); }
-.facts dd { margin: 0; order: -1; font: 800 26px/1.15 var(--sans); letter-spacing: -0.02em; }
+.facts dd { margin: 0; order: -1; font: 800 22px/1.15 var(--sans); letter-spacing: -0.02em; }
 
 /* Sections */
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -112,6 +114,10 @@ main:focus { outline: none; box-shadow: none; }
 section + section { margin-top: 48px; }
 h3 { margin: 32px 0 10px; }
 .summary { font-size: 18px; line-height: 1.55; margin: 0 0 20px; }
+.overview { margin: 0 0 18px; padding: 8px 14px; border-left: 6px solid var(--line); }
+.overview summary { cursor: pointer; font-weight: 700; color: var(--blue); }
+.overview summary:hover { text-decoration: underline; }
+.overview p { margin: 10px 0 2px; font-size: 17px; line-height: 1.55; }
 .empty { margin: 8px 0 16px; padding: 14px 16px; background: var(--surface); color: var(--muted); }
 .eyebrow { margin: 0 0 6px; font-size: 16px; color: var(--muted); }
 .lead { font-size: 19px; line-height: 1.5; max-width: 62ch; margin: 12px 0 26px; }
@@ -166,10 +172,31 @@ progress::-moz-progress-bar { background: var(--green); }
 .progress-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 8px; font-size: 16px; font-weight: 700; }
 .progress-line .mono { font-weight: 400; color: var(--muted); }
 
-/* The learning path: a task list with status tags */
-ol.steps { list-style: none; margin: 26px 0 0; padding: 0; border-top: 1px solid var(--line); }
-ol.steps > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 14px; padding: 18px 0 20px; border-bottom: 1px solid var(--line); scroll-margin-top: 20px; }
-ol.steps > li.next { box-shadow: inset 6px 0 0 var(--yellow); padding-left: 22px; margin-left: -22px; }
+/* The learning path: a carousel of step cards with snap points and a numbered strip */
+.carousel { margin: 24px 0 0; }
+.carousel-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.strip { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; }
+.pip { display: inline-grid; place-items: center; min-width: 32px; height: 32px; padding: 0 4px; border: 2px solid var(--line); color: var(--ink); text-decoration: none; font: 700 14px/1 var(--sans); }
+.pip:hover { border-color: var(--ink); text-decoration: none; }
+.pip.done { background: var(--green); border-color: var(--green); color: var(--on-green); }
+.pip.next { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); }
+.pip.current { border-color: var(--ink); box-shadow: 0 4px 0 var(--blue); }
+.carousel-nav { display: flex; align-items: center; gap: 8px; }
+.carousel-nav[hidden] { display: none; }
+.carousel-nav button { min-width: 44px; font-size: 20px; padding: 6px 10px; }
+.carousel-nav .pos { min-width: 104px; text-align: center; color: var(--muted); }
+.track { position: relative; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; scroll-behavior: auto; }
+.track::-webkit-scrollbar { display: none; }
+.track:focus-visible { outline: 3px solid var(--yellow); box-shadow: 0 0 0 6px var(--ink); }
+ol.steps { list-style: none; display: flex; gap: 16px; margin: 0; padding: 0 0 8px; }
+ol.steps > li {
+  position: relative; flex: 0 0 88%; scroll-snap-align: start;
+  display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 14px; align-content: start;
+  padding: 18px 20px 20px; border: 2px solid var(--line); border-top: 8px solid var(--line);
+}
+ol.steps > li:focus { outline: none; }
+ol.steps > li.next { border-color: var(--ink); border-top-color: var(--yellow); }
+ol.steps > li.done { border-top-color: var(--green); }
 .check {
   width: 34px; height: 34px; min-height: 0; padding: 0; box-shadow: none;
   border: 2px solid var(--ink); background: var(--page); color: var(--ink);
@@ -247,6 +274,7 @@ td.num { font-family: var(--mono); font-size: 14px; }
 
 /* Small screens: the side navigation becomes a row above the column */
 @media (max-width: 860px) {
+  .mode .model { display: none; }
   .site { padding: 0 16px; }
   .with-index { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .index { position: static; }
@@ -259,7 +287,8 @@ td.num { font-family: var(--mono); font-size: 14px; }
   .facts div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .how { grid-template-columns: minmax(0, 1fr); }
   .step-title { flex-wrap: wrap; }
-  ol.steps > li.next { margin-left: -16px; padding-left: 16px; }
+  ol.steps > li { flex-basis: 92%; padding: 14px 14px 16px; grid-template-columns: 30px minmax(0, 1fr); gap: 0 10px; }
+  .check { width: 30px; height: 30px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -269,4 +298,8 @@ td.num { font-family: var(--mono); font-size: 14px; }
 @media print {
   .bar, .index, form, .material { display: none; }
   .with-index { display: block; }
+  .carousel-bar { display: none; }
+  .track { overflow: visible; }
+  ol.steps { display: block; }
+  ol.steps > li { margin-bottom: 12px; break-inside: avoid; }
 }

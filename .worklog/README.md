@@ -231,8 +231,9 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   (GOV.UK task list) and developer roadmaps (roadmap.sh).
 - **Choice:** a hand-written, utilitarian stylesheet, still plain CSS with no build step. White
   page, a black top bar, bold system sans, one blue for links and actions, yellow for keyboard focus
-  and for the next step, green only for done. The path is a task list: a 2px square checkbox,
-  title, hours and a square status tag (Done, Next, To do), with Mentor's note in a grey panel.
+  and for the next step, green only for done. The path is a carousel of step cards (scroll snap, arrow buttons, a numbered strip coloured
+  by status, opening at the next step, no visible scrollbars, at my request); each card has a 2px
+  checkbox, title, hours, a square status tag (Done, Next, To do) and Mentor's note in a grey panel.
   Buttons are square and solid with a hard bottom edge; inputs have 2px borders. The dashboard has
   a side navigation of five sections (Progress became its own). The fallback is a notice with a
   thick left rule and the reason in one sentence. Dark mode follows `prefers-color-scheme`. The
