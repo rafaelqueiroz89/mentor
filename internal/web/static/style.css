@@ -297,3 +297,5 @@ progress::-moz-progress-bar { background: var(--grad-ok); border-radius: 999px; 
 .hero-logo { display: block; margin: 0 auto 12px; filter: drop-shadow(0 12px 30px color-mix(in srgb, var(--pink) 45%, transparent)); animation: float 5s ease-in-out infinite; }
 .tagline { margin: 8px 0 0 !important; font-size: 22px !important; font-weight: 700; color: var(--text) !important; }
 @keyframes float { 50% { transform: translateY(-6px) rotate(-3deg); } }
+.brand:hover .logo { animation: wiggle .6s ease-in-out; }
+@keyframes wiggle { 25% { transform: rotate(-12deg) scale(1.1); } 75% { transform: rotate(8deg) scale(1.1); } }
