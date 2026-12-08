@@ -299,3 +299,6 @@ progress::-moz-progress-bar { background: var(--grad-ok); border-radius: 999px; 
 @keyframes float { 50% { transform: translateY(-6px) rotate(-3deg); } }
 .brand:hover .logo { animation: wiggle .6s ease-in-out; }
 @keyframes wiggle { 25% { transform: rotate(-12deg) scale(1.1); } 75% { transform: rotate(8deg) scale(1.1); } }
+.hero-progress { max-width: 420px; margin: 18px auto 0; }
+.hero-actions { display: flex; justify-content: center; gap: 12px; margin-top: 22px; }
+.not-you { margin-top: 14px; }

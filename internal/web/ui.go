@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -106,18 +107,55 @@ func (s *Server) layout(r *http.Request, title string) layoutData {
 	return layoutData{Title: title, Mode: s.opts.Mode, Err: r.URL.Query().Get("err"), Live: live}
 }
 
-type indexPage struct {
-	layoutData
-	Users []profile.User
+// profileCookie remembers which profile this browser created or last opened, so the home page
+// greets you instead of listing everybody. It is a convenience, not authentication: the profile
+// URL is still the only key, as before.
+const profileCookie = "mymentor_profile"
+
+func rememberProfile(w http.ResponseWriter, r *http.Request, id string) {
+	http.SetCookie(w, &http.Cookie{Name: profileCookie, Value: id, Path: "/", MaxAge: 365 * 24 * 3600,
+		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
 }
 
+func forgetProfile(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: profileCookie, Path: "/", MaxAge: -1,
+		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
+}
+
+type indexPage struct {
+	layoutData
+	Me       *profile.User // the profile this browser remembers, if it still exists
+	Progress app.Progress
+}
+
+// uiIndex shows the start page: "continue" when this browser has a profile, otherwise the form
+// to start one. Other people's profiles are never listed.
 func (s *Server) uiIndex(w http.ResponseWriter, r *http.Request) {
-	users, err := s.svc.Users(r.Context())
-	if err != nil {
-		s.uiError(w, r, err)
+	page := indexPage{layoutData: s.layout(r, "MyMentor")}
+	if c, err := r.Cookie(profileCookie); err == nil {
+		u, err := s.svc.User(r.Context(), c.Value)
+		switch {
+		case err == nil:
+			page.Me, page.Progress = &u, app.ProgressOf(u)
+		case errors.Is(err, profile.ErrNotFound):
+			forgetProfile(w, r) // deleted, or a stale id: start fresh
+		default:
+			s.uiError(w, r, err)
+			return
+		}
+	}
+	s.render(w, r, "index.html", page)
+}
+
+// uiForget drops the remembered profile ("Not you?") so someone else can start one.
+func (s *Server) uiForget(w http.ResponseWriter, r *http.Request) {
+	if err := parseForm(r); err != nil {
+		code, msg := s.statusOf(r, err)
+		http.Error(w, msg, code)
 		return
 	}
-	s.render(w, r, "index.html", indexPage{layoutData: s.layout(r, "MyMentor"), Users: users})
+	forgetProfile(w, r)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // uiCreateUser creates a profile and starts the setup wizard.
@@ -136,6 +174,7 @@ func (s *Server) uiCreateUser(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/?err="+url.QueryEscape(msg), http.StatusSeeOther)
 		return
 	}
+	rememberProfile(w, r, u.ID)
 	http.Redirect(w, r, "/u/"+url.PathEscape(u.ID)+returnTo["setup-skills"], http.StatusSeeOther)
 }
 
@@ -214,6 +253,7 @@ func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
 		s.uiError(w, r, err)
 		return
 	}
+	rememberProfile(w, r, u.ID)
 	if u.Goal.IsZero() {
 		target := "/u/" + url.PathEscape(u.ID) + "/setup"
 		if msg := r.URL.Query().Get("err"); msg != "" {
@@ -238,6 +278,7 @@ func (s *Server) uiSetup(w http.ResponseWriter, r *http.Request) {
 		s.uiError(w, r, err)
 		return
 	}
+	rememberProfile(w, r, u.ID)
 	p := s.userModel(r, u)
 	p.Title = "Set up - MyMentor"
 	p.Step = r.URL.Query().Get("step")

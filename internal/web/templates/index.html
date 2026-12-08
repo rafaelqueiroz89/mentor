@@ -1,4 +1,28 @@
 {{define "content"}}
+{{with .Me}}
+{{/* A returning visitor sees only their own profile: no list of other people, no sign-up pitch. */}}
+<section class="hero" aria-labelledby="intro">
+  <picture><source srcset="/static/logo-calm.svg" media="(prefers-reduced-motion: reduce)"><img class="hero-logo" src="/static/logo-animated.svg" alt="" width="96" height="96"></picture>
+  <h1 id="intro">Welcome back, <span class="gradient-text">{{.Name}}</span></h1>
+  {{$p := $.Progress}}
+  {{if .Goal.IsZero}}<p>You have not picked a goal yet. Finish setting up and MyMentor builds your path.</p>
+  {{else if $p.Complete}}<p class="tagline">Path complete. &#127881;</p>
+  {{else if $p.Total}}<p class="tagline">{{$p.Done}} of {{$p.Total}} steps done, about {{$p.HoursLeft}}h left.</p>
+    {{with $p.Next}}<p>Next up: <strong>{{.Name}}</strong>.</p>{{end}}
+  {{end}}
+  {{if $p.Total}}<div class="progress-wrap hero-progress">
+    <label for="home-progress" class="sr-only">Path progress</label>
+    <progress id="home-progress" max="{{$p.Total}}" value="{{$p.Done}}">{{pct $p.Done $p.Total}}%</progress>
+  </div>{{end}}
+  <div class="hero-actions">
+    <a class="button primary big" href="/u/{{.ID}}">{{if .Goal.IsZero}}Finish setup{{else}}Continue my path{{end}} &rarr;</a>
+  </div>
+  <form method="post" action="/forget" class="not-you">
+    <button class="link">Not {{.Name}}? Start a new profile</button>
+  </form>
+</section>
+
+{{else}}
 <section class="hero" aria-labelledby="intro">
   <picture><source srcset="/static/logo-calm.svg" media="(prefers-reduced-motion: reduce)"><img class="hero-logo" src="/static/logo-animated.svg" alt="" width="96" height="96"></picture>
   <h1 id="intro">My<span class="gradient-text">Mentor</span></h1>
@@ -29,19 +53,5 @@
     <p>Mentor reorders and re-estimates the path for you, and answers what to do next. If it is down, the path still works.</p>
   </section>
 </div>
-
-{{if .Users}}
-<section class="card" aria-labelledby="profiles">
-  <div class="card-head"><span class="step-badge cool" aria-hidden="true">{{len .Users}}</span><h2 id="profiles">Welcome back</h2></div>
-  <ul class="profiles">
-    {{range .Users}}
-    <li><a class="profile-link" href="/u/{{.ID}}">
-      <span class="avatar" aria-hidden="true">{{initials .Name}}</span>
-      <span><strong>{{.Name}}</strong><br>
-        <span class="muted small">{{len .Skills}} skills{{if .Path}} &middot; {{len .Path.Steps}} steps{{end}}</span></span>
-    </a></li>
-    {{end}}
-  </ul>
-</section>
 {{end}}
 {{end}}

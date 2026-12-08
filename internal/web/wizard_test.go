@@ -3,6 +3,7 @@ package web_test
 import (
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"testing"
@@ -138,5 +139,89 @@ func TestFormNextIsWhitelisted(t *testing.T) {
 		if resp.Request.URL.Host != strings.TrimPrefix(ts.URL, "http://") || resp.Request.URL.Query().Get("tab") != "path" {
 			t.Errorf("next=%q landed on %s, want the path tab", next, resp.Request.URL)
 		}
+	}
+}
+
+// TestHomeRemembersOnlyYou checks that the home page greets this browser's profile and never
+// lists other people's.
+func TestHomeRemembersOnlyYou(t *testing.T) {
+	ts := newServer(t, mentoradv.Offline{})
+	// Someone else, in another browser.
+	other := ts.Client()
+	other.Jar, _ = cookiejar.New(nil)
+	resp, err := other.PostForm(ts.URL+"/users", url.Values{"name": {"Linus"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+
+	me := ts.Client()
+	me.Jar, _ = cookiejar.New(nil)
+	if page := get(t, me, ts.URL+"/"); !strings.Contains(page, "Start my path") || strings.Contains(page, "Linus") {
+		t.Error("a new visitor should see the sign-up form and nobody else's profile")
+	}
+	resp, err = me.PostForm(ts.URL+"/users", url.Values{"name": {"Ada"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	userURL := profileURL(t, resp)
+
+	page := get(t, me, ts.URL+"/")
+	for _, want := range []string{"Welcome back, <span", "Ada", "Finish setup", `href="` + strings.TrimPrefix(userURL, ts.URL) + `"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("returning home page lacks %q", want)
+		}
+	}
+	for _, bad := range []string{"Linus", "Start my path"} {
+		if strings.Contains(page, bad) {
+			t.Errorf("returning home page shows %q", bad)
+		}
+	}
+
+	resp, err = me.PostForm(userURL+"/goal", url.Values{"kind": {"stack"}, "skill_id": {"52"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if page := get(t, me, ts.URL+"/"); !strings.Contains(page, "Continue my path") || !strings.Contains(page, "Next up:") {
+		t.Error("home page should show progress once there is a path")
+	}
+
+	// "Not you?" forgets the profile; it is still there under its own URL.
+	resp, err = me.PostForm(ts.URL+"/forget", url.Values{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(b), "Start my path") || strings.Contains(string(b), "Ada") {
+		t.Error("after forgetting, the home page should offer a new profile")
+	}
+	if page := get(t, me, userURL); !strings.Contains(page, "Ada") {
+		t.Error("forgetting must not delete the profile")
+	}
+}
+
+// TestHomeForgetsUnknownProfile checks that a cookie naming a missing profile is dropped.
+func TestHomeForgetsUnknownProfile(t *testing.T) {
+	ts := newServer(t, mentoradv.Offline{})
+	req, _ := http.NewRequest("GET", ts.URL+"/", nil)
+	req.AddCookie(&http.Cookie{Name: "mymentor_profile", Value: "doesnotexist"})
+	resp, err := ts.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(b), "Start my path") {
+		t.Errorf("status %d; want the sign-up page", resp.StatusCode)
+	}
+	var cleared bool
+	for _, c := range resp.Cookies() {
+		cleared = cleared || (c.Name == "mymentor_profile" && c.MaxAge < 0)
+	}
+	if !cleared {
+		t.Error("stale profile cookie was not cleared")
 	}
 }

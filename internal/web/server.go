@@ -116,6 +116,7 @@ func (s *Server) Handler() http.Handler {
 	// handler runs (see form).
 	mux.HandleFunc("GET /{$}", s.uiIndex)
 	mux.HandleFunc("POST /users", s.uiCreateUser)
+	mux.HandleFunc("POST /forget", s.uiForget)
 	mux.HandleFunc("GET /u/{id}", s.uiUser)
 	mux.HandleFunc("GET /u/{id}/setup", s.uiSetup)
 	mux.Handle("POST /u/{id}/skills", s.form("profile", s.uiUpsertSkill))

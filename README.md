@@ -130,6 +130,9 @@ internal/web          REST API + html/template UI; declares the Service interfac
 .github/workflows     CI: gofmt, vet, go test -race
 ```
 
+The home page lists nobody: a cookie remembers the profile this browser created or opened,
+so it says "Welcome back" with your progress and a Continue button ("Not you?" forgets it).
+The cookie is a convenience, not a login; the profile URL is still the key.
 A new profile goes through a three-step setup wizard (skills, goal, path preview) at
 `/u/{id}/setup`; once it has a goal, `/u/{id}` is a dashboard with four tabs (`?tab=path`,
 `gaps`, `profile`, `ask`). Forms say where to return with a `next` field that is looked up in
