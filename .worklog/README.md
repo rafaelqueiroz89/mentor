@@ -265,3 +265,8 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   see [reviews.md](reviews.md). Round 5 confirmed the fixes: 9/10.
 - The brief's 200-line cap on this log was lifted by the organisers on day 2, so D9 is written in
   full rather than trimmed.
+- Session log: [sessions/claude-code-main.md](sessions/claude-code-main.md) is the main Claude Code
+  session, exported from the tool's `.jsonl` as Markdown. Local paths, usernames, emails,
+  account/org/session ids and any key or token are replaced with placeholders, and the file was
+  checked against every stored secret before commit. Long tool output is cut; images and the
+  model's hidden reasoning are left out.
