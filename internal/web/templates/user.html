@@ -51,7 +51,7 @@
             <button class="check" aria-pressed="{{.Done}}" aria-label="{{.Name}} done">{{if .Done}}&#10003;{{end}}</button>
           </form>
           <div>
-            <div class="step-title"><span class="step-no">{{printf "%02d" .Index}}</span><span class="step-name">{{.Name}}</span>{{if .IsNext}}<span class="next-tag">Next</span>{{end}}<span class="hours">{{.Hours}} h</span></div>
+            <div class="step-title"><span class="step-no">{{printf "%02d" .Index}}</span><span class="step-name">{{.Name}}</span><span class="hours">{{.Hours}} h</span>{{if .Done}}<strong class="tag done">Done</strong>{{else if .IsNext}}<strong class="tag next">Next</strong>{{else}}<strong class="tag">To do</strong>{{end}}</div>
             {{if .MentorNote}}<p class="note"><span class="who-said">Mentor<span class="sr-only">'s note:</span></span>{{.MentorNote}}</p>{{end}}
             {{if .Links}}<p class="material"><span class="kind">Docs</span>{{range $i, $l := .Links}}{{if $i}}<span class="sep" aria-hidden="true">/</span>{{end}}<a href="{{$l.URL}}" target="_blank" rel="noopener noreferrer">{{$l.Title}}<span class="sr-only"> (official, opens in a new tab)</span></a>{{end}}</p>{{end}}
             <p class="material"><span class="kind">Video</span><a href="{{.Videos}}" target="_blank" rel="noopener noreferrer">{{if .VideoQuery}}{{.VideoQuery}}{{else}}Find videos{{end}}<span class="sr-only"> (YouTube search, opens in a new tab)</span></a></p>

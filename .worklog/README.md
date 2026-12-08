@@ -218,27 +218,32 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
   tailoring live (the first live call returned 1 of 11 steps and was correctly discarded).
 - **Commits:** see `git log --grep="Decision: D10"`
 
-### D11. An editorial design instead of a generated-looking one
+### D11. A task-list design instead of a generated-looking one
 
 - **When:** day 2, the evening before the deadline
 - **Area:** UI
 - **Context:** After the "vibrant" pass, the UI looked machine-made: gradients, purple, emoji,
-  pill tabs, a hero section and an animated logo. My verdict was "the design is too AI".
-- **Options considered:** tone the vibrant theme down; adopt a CSS framework; rewrite the
-  stylesheet by hand around a printed-page look.
-- **Choice:** a hand-written stylesheet, still plain CSS with no build step. Off-white paper,
-  near-black ink, one deep green used only for actions and progress, serif headings, a system
-  sans body, monospace for hours and counts. Hairline rules, 4px radius at most, no shadows. A
-  720px column with a sticky, numbered side index of the five sections (Progress became its own
-  section). The path is a numbered list: checkbox, title, hours, docs and video links, and
-  Mentor's note set in a quieter indented style. The fallback is a plain bordered notice with the
-  reason in one sentence. Dark mode follows `prefers-color-scheme`. The animated logos are gone;
-  the hat is inline SVG in the text colour.
-- **Why:** a learning path is reading material; a page that looks like a printed syllabus keeps
-  attention on the steps. Trade-off: less "wow" on first sight.
-- **Agent's role:** I gave the verdict and the direction (paper, one accent, serif, side index);
-  Claude rewrote the CSS and templates, kept every label and accessibility hook, and took
-  before/after screenshots in light, dark and mobile.
+  pill tabs, a hero section and an animated logo. My verdict was "the design is too AI". The first
+  redo (cream paper, serif headings, muted green) was rejected as "too Claude": that palette and
+  type are the documented look of Claude's own interface.
+- **Options considered:** tone the vibrant theme down; an editorial paper-and-serif look (tried,
+  rejected); borrow from non-AI references for task lists: public-service design systems
+  (GOV.UK task list) and developer roadmaps (roadmap.sh).
+- **Choice:** a hand-written, utilitarian stylesheet, still plain CSS with no build step. White
+  page, a black top bar, bold system sans, one blue for links and actions, yellow for keyboard focus
+  and for the next step, green only for done. The path is a task list: a 2px square checkbox,
+  title, hours and a square status tag (Done, Next, To do), with Mentor's note in a grey panel.
+  Buttons are square and solid with a hard bottom edge; inputs have 2px borders. The dashboard has
+  a side navigation of five sections (Progress became its own). The fallback is a notice with a
+  thick left rule and the reason in one sentence. Dark mode follows `prefers-color-scheme`. The
+  animated logos are gone; the hat is inline SVG in the bar.
+- **Why:** a learning path is a checklist someone works through over weeks; the task-list pattern
+  is proven for exactly that, and high contrast with a visible yellow focus helps keyboard users.
+  Trade-off: plainer than a marketing page.
+- **Agent's role:** I gave both verdicts and asked Claude to look at similar designs on the web.
+  Claude searched, compared the references, rewrote the CSS and templates, kept every label and
+  accessibility hook, and checked light, dark and a 375px viewport. Codex's review of the first redo
+  flagged faint checkbox borders and dimmed done steps; the final stylesheet has neither.
 - **Commits:** see `git log --grep="Decision: D11"`
 
 ## Anything else
