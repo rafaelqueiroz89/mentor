@@ -100,3 +100,45 @@ Both answers passed `mentor.Validate` with no fallback. The notes were specific 
 for the C# developer, "skim syntax, structs, interfaces and packages… spend real time on goroutines,
 channels, explicit error returns"; for the beginner, "Go will be your first real programming
 language… your HTML background does not transfer much here". The key never appeared in the logs.
+
+## Rating round 4 (2026-12-08): after the wizard, tabs and idiom pass
+
+The organisers said idiom in the chosen stack is scored, so this prompt asked Codex to judge
+whether a fluent Go developer would have written the code, looking hardest at the new UI code.
+Prompt: [reviews/6-rating-prompt.md](reviews/6-rating-prompt.md).
+
+**Overall: 8.5/10** (down from 9).
+
+| Dimension | Score |
+|---|---:|
+| Structure and package boundaries | 9 |
+| Idiomatic Go | 8 |
+| HTTP layer | 8.5 |
+| LLM integration and failure handling | 9.5 |
+| Front-end | 8.5 |
+| Tests | 8.5 |
+| Documentation and process | 9 |
+
+The drop came from a real bug in the new code, which Claude confirmed with a failing test.
+`form()` assigned the per-request `next` to the variable its closure captured, so a wizard
+post changed where later posts on that route redirected, even for other users, and concurrent
+posts raced on it. CI's race detector missed it because no test sent concurrent form posts.
+The test that two "browsers" were independent also shared one client, because `ts.Client()`
+returns the same client on every call.
+
+Fixed after the round (verified by Claude against the code, each with a test):
+
+| ID | Change |
+|---|---|
+| S1 | The redirect target is a local per request; a test runs the sequence that exposed it and 60 concurrent posts |
+| S2 | `newBrowser` gives each test client its own cookie jar; forgetting in one browser is checked not to affect another |
+| S3 | One `emptyPath` partial and a Go-side `whyEmpty`: the wizard no longer says "you have every skill" after you removed the gaps |
+| S4 | `mentor.Error` carries the user-safe detail; `Detail` uses `errors.AsType` instead of a regex over the message |
+| S7 | The access log records the status the client actually got, and sits outside the recoverer so panics are logged as 500 |
+| S8 | The reduced-motion logo only changes opacity and colour |
+
+Not done, listed as follow-ups: keep form input after a validation error (S5), an explicit deep
+copy instead of a JSON round trip in the store (S6), and a typed reason on `MentorStatus` (the
+second half of S4). Codex also noted D9 was logged after its main commits, against the
+same-or-earlier rule; history is not rewritten here, so that stands. Full text:
+[reviews/6-rating-round4.md](reviews/6-rating-round4.md).
