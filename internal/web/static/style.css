@@ -302,3 +302,12 @@ progress::-moz-progress-bar { background: var(--grad-ok); border-radius: 999px; 
 .hero-progress { max-width: 420px; margin: 18px auto 0; }
 .hero-actions { display: flex; justify-content: center; gap: 12px; margin-top: 22px; }
 .not-you { margin-top: 14px; }
+
+/* Learning material on each path step */
+.resources { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; padding: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); background: var(--surface); color: var(--text); transition: border-color .15s, transform .15s; }
+.chip:hover, .chip:focus-visible { transform: translateY(-1px); }
+.chip.doc:hover, .chip.doc:focus-visible { border-color: var(--violet); }
+.chip.video { border-color: color-mix(in srgb, #ef4444 35%, var(--line)); }
+.chip.video:hover, .chip.video:focus-visible { border-color: #ef4444; }
+.steps li.done .resources { opacity: .6; }

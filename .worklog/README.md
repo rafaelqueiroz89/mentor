@@ -197,6 +197,28 @@ commits that carry it out (`git log --grep="Decision: D3" --oneline`).
 - **Looking back:** I should have used the app as a newcomer before asking for ratings: the
   reviews scored the code well and missed that the first screen made no sense.
 
+### D10. Official links are curated; videos are a search, tailored by Mentor
+
+- **When:** day 2, the evening before the deadline
+- **Area:** domain data, LLM integration, UI
+- **Context:** A path step said what to learn but not where. I wanted each step to link to official
+  material and to videos.
+- **Options considered:** let Claude return URLs; curate links by hand; for videos, store
+  video links per skill, or link a YouTube search.
+- **Choice:** `resources.json` holds hand-curated official links (docs, specs, RFCs) for 87 of the
+  100 skills, embedded like `skills.json` and validated at startup (known skill, https, a title).
+  Broad topics with no official source (Design, QA, DevOps) get none rather than a guess. Every
+  URL was fetched once to check it responds. Videos are a YouTube search, never a video id. When
+  Mentor tailors the path it also returns a `video_query` per step, fitted to the learner (for a C#
+  developer: "golang for C# developers"); it is validated like the notes (length, no markup).
+- **Why:** a model asked for URLs will sometimes invent one, and a dead link on a learning path
+  costs trust. A search cannot go dead, and the tailored query is where the LLM adds value.
+  Trade-off: links can move; the startup check catches typos, not moved pages.
+- **Agent's role:** I asked for "official links" and "suggested YouTube videos"; Claude proposed
+  searches instead of video ids, checked all 99 URLs, fixed 10 that had moved, and ran the
+  tailoring live (the first live call returned 1 of 11 steps and was correctly discarded).
+- **Commits:** see `git log --grep="Decision: D10"`
+
 ## Anything else
 
 - Every meaningful change was reviewed by Claude and Codex independently, then reconciled in a

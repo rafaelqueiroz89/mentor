@@ -119,12 +119,16 @@ func run(ctx context.Context, args []string, getenv func(string) string, log *sl
 	if err != nil {
 		return fmt.Errorf("build planner: %w", err)
 	}
+	links, err := skills.LoadLinks(bytes.NewReader(mentor.LinksJSON), graph)
+	if err != nil {
+		return fmt.Errorf("load links: %w", err)
+	}
 	st, err := store.Open(c.data)
 	if err != nil {
 		return fmt.Errorf("open store: %w", err)
 	}
 	adv, mode := advisor(c, log)
-	svc := app.New(st, planner, adv, log, app.Config{MentorTimeout: c.timeout, ModelName: c.model})
+	svc := app.New(st, planner, adv, log, app.Config{MentorTimeout: c.timeout, ModelName: c.model, Links: links})
 	opts := web.Options{Mode: mode, Live: c.apiKey != "" && c.fault == mentoradv.FaultNone}
 	opts.Hosts = allowedHosts(c.addr)
 	srv, err := web.New(svc, log, opts)

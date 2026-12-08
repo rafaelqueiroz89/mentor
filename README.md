@@ -18,7 +18,7 @@ down or wrong, Mentor keeps working on the deterministic path and says why.
 |---|---|
 | Skill profile: skills, level, years, goal | Setup wizard, "Profile & goal" tab; `PUT /api/users/{id}/skills`, `PUT /api/users/{id}/goal` |
 | Gap analysis from `skills.json` (`parent_id`), add/remove skills | "Gaps" tab; `GET/POST /api/users/{id}/gaps`, `DELETE /api/users/{id}/gaps/{skillID}`, `POST .../gaps/{skillID}/restore` |
-| Learning path with time estimates and the reason for each | "Learning path" tab; `GET /api/users/{id}/path` |
+| Learning path with time estimates, the reason for each, official docs and a YouTube search per step | "Learning path" tab; `GET /api/users/{id}/path` |
 | Progress: mark done, what's next, recompute on change | step checkboxes, "Path recomputed because..." line; `PUT/DELETE .../path/steps/{skillID}/done`, `GET .../next` |
 | Agent feature: Mentor (Claude) tailors the path and answers questions | "Tailor with Mentor" (wizard and path tab), "Ask Mentor" tab; `POST .../path/tailor`, `POST .../ask` |
 

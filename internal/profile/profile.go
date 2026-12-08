@@ -149,6 +149,7 @@ type Step struct {
 	Hours      int        `json:"hours"`
 	Reason     string     `json:"reason"`                // why it is on the path and how the estimate was reached
 	MentorNote string     `json:"mentor_note,omitempty"` // tailored advice, e.g. what to skim
+	VideoQuery string     `json:"video_query,omitempty"` // Mentor's YouTube search for this learner, e.g. "goroutines for C# developers"
 	Done       bool       `json:"done"`
 	DoneAt     *time.Time `json:"done_at,omitempty"`
 }

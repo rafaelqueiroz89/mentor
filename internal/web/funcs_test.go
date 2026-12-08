@@ -138,3 +138,16 @@ func TestPanicIsLoggedWith500(t *testing.T) {
 		t.Errorf("code %d, logs %q", w.Code, logs.String())
 	}
 }
+
+func TestVideoSearch(t *testing.T) {
+	tests := map[string]string{
+		"Golang tutorial":              "https://www.youtube.com/results?search_query=Golang+tutorial",
+		"goroutines for C# developers": "https://www.youtube.com/results?search_query=goroutines+for+C%23+developers",
+		`"quoted" & <odd>`:             "https://www.youtube.com/results?search_query=%22quoted%22+%26+%3Codd%3E",
+	}
+	for q, want := range tests {
+		if got := videoSearch(q); got != want {
+			t.Errorf("videoSearch(%q) = %s, want %s", q, got, want)
+		}
+	}
+}

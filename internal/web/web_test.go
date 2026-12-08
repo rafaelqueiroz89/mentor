@@ -45,7 +45,11 @@ func newServerWith(t *testing.T, adv mentoradv.Advisor, opts web.Options) *httpt
 		t.Fatal(err)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	svc := app.New(st, p, adv, log, app.Config{MentorTimeout: 50 * time.Millisecond})
+	links, err := skills.LoadLinks(bytes.NewReader(mentor.LinksJSON), g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := app.New(st, p, adv, log, app.Config{MentorTimeout: 50 * time.Millisecond, Links: links})
 	srv, err := web.New(svc, log, opts)
 	if err != nil {
 		t.Fatal(err)

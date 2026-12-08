@@ -8,3 +8,9 @@ import _ "embed"
 //
 //go:embed skills.json
 var SkillsJSON []byte
+
+// LinksJSON maps skills to official learning material (documentation, specifications). It is
+// curated by hand, not generated, and every URL was checked to respond when it was added.
+//
+//go:embed resources.json
+var LinksJSON []byte

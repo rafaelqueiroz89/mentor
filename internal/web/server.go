@@ -27,6 +27,7 @@ var assets embed.FS
 type Service interface {
 	Skills() []skills.Skill
 	SkillName(id int) string
+	LinksFor(id int) []skills.Link
 	Roles() []plan.Role
 	GoalTitle(g profile.Goal) string
 	MentorTimeout() time.Duration

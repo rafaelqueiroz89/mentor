@@ -225,3 +225,31 @@ func TestHomeForgetsUnknownProfile(t *testing.T) {
 		t.Error("stale profile cookie was not cleared")
 	}
 }
+
+// TestPathStepsLinkToMaterial checks each step offers official docs and a YouTube search.
+func TestPathStepsLinkToMaterial(t *testing.T) {
+	ts := newServer(t, mentoradv.Offline{})
+	client := newBrowser(t, ts)
+	resp, err := client.PostForm(ts.URL+"/users", url.Values{"name": {"Ada"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	userURL := profileURL(t, resp)
+	resp, err = client.PostForm(userURL+"/goal", url.Values{"kind": {"stack"}, "skill_id": {"52"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	page := get(t, client, userURL+"?tab=path")
+	for _, want := range []string{
+		`href="https://go.dev/tour/" target="_blank" rel="noopener noreferrer"`,
+		"A Tour of Go",
+		`href="https://www.youtube.com/results?search_query=Golang&#43;tutorial"`,
+		"Find videos",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("path tab lacks %q", want)
+		}
+	}
+}

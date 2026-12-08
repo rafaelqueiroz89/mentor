@@ -28,6 +28,8 @@ Tailor the path:
   from another language or tool, and say which one.
 - note: one or two short sentences, written to the learner. Say what to skip or skim because they
   already know it, and what is genuinely new for them. No markdown.
+- video_query: a YouTube search of 3 to 8 plain words for videos on what is new for this learner
+  in this step, for example "goroutines and channels for C# developers". No quotes or URLs.
 - summary: two or three sentences on the overall plan for this person. No markdown.`
 
 const askSystem = `You are Mentor, a senior engineer coaching a developer through the learning path
@@ -48,11 +50,12 @@ var tailorSchema = map[string]any{
 			"items": map[string]any{
 				"type":                 "object",
 				"additionalProperties": false,
-				"required":             []string{"skill_id", "hours", "note"},
+				"required":             []string{"skill_id", "hours", "note", "video_query"},
 				"properties": map[string]any{
-					"skill_id": map[string]any{"type": "integer"},
-					"hours":    map[string]any{"type": "integer"},
-					"note":     map[string]any{"type": "string"},
+					"skill_id":    map[string]any{"type": "integer"},
+					"hours":       map[string]any{"type": "integer"},
+					"note":        map[string]any{"type": "string"},
+					"video_query": map[string]any{"type": "string"},
 				},
 			},
 		},

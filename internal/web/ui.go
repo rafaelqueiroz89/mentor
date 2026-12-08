@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -290,6 +291,16 @@ type stepRow struct {
 	profile.Step
 	Index  int
 	IsNext bool
+	Links  []skills.Link // official material
+	Videos string        // a YouTube search: Mentor's query for this learner, or the skill name
+}
+
+// videoSearch returns a YouTube search URL. A search, not a video id, so it can never point at a
+// removed or made-up video.
+func videoSearch(query string) string {
+	u := url.URL{Scheme: "https", Host: "www.youtube.com", Path: "/results",
+		RawQuery: url.Values{"search_query": {query}}.Encode()}
+	return u.String()
 }
 
 // userPage is the model for both the setup wizard and the dashboard.
@@ -341,7 +352,9 @@ func (s *Server) userModel(r *http.Request, u profile.User) userPage {
 	if u.Path != nil {
 		next, hasNext := u.Path.Next()
 		for i, st := range u.Path.Steps {
-			p.Steps = append(p.Steps, stepRow{Step: st, Index: i + 1, IsNext: hasNext && st.SkillID == next.SkillID})
+			q := cmp.Or(st.VideoQuery, st.Name+" tutorial")
+			p.Steps = append(p.Steps, stepRow{Step: st, Index: i + 1, IsNext: hasNext && st.SkillID == next.SkillID,
+				Links: s.svc.LinksFor(st.SkillID), Videos: videoSearch(q)})
 		}
 	}
 	p.Empty = whyEmpty(len(p.Steps), p.Removed)

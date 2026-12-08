@@ -67,6 +67,10 @@
       <div class="step-body">
         <div class="step-title"><span class="step-name">{{.Name}}</span> <span class="hours">{{.Hours}}h</span>{{if .IsNext}} <span class="tag next">next</span>{{end}}</div>
         {{if .MentorNote}}<div class="note"><span class="sr-only">Mentor's note: </span>{{.MentorNote}}</div>{{end}}
+        <ul class="resources" aria-label="Learning material for {{.Name}}">
+          {{range .Links}}<li><a class="chip doc" href="{{.URL}}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">&#128216;</span> {{.Title}}<span class="sr-only"> (official, opens in a new tab)</span></a></li>{{end}}
+          <li><a class="chip video" href="{{.Videos}}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">&#9654;</span> {{if .VideoQuery}}Videos: {{.VideoQuery}}{{else}}Find videos{{end}}<span class="sr-only"> on YouTube, opens in a new tab</span></a></li>
+        </ul>
         <div class="muted small">{{.Reason}}</div>
       </div>
     </li>

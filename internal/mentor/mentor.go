@@ -85,9 +85,10 @@ type Request struct {
 
 // TailoredStep is the model's view of one step: its position is its index in Tailoring.Steps.
 type TailoredStep struct {
-	SkillID int    `json:"skill_id"`
-	Hours   int    `json:"hours"`
-	Note    string `json:"note"`
+	SkillID    int    `json:"skill_id"`
+	Hours      int    `json:"hours"`
+	Note       string `json:"note"`
+	VideoQuery string `json:"video_query"` // a YouTube search fitted to this learner
 }
 
 // Tailoring is a reordered and annotated version of the deterministic path.
@@ -107,6 +108,7 @@ type Advisor interface {
 const (
 	MaxStepHours  = 200
 	MaxNoteLen    = 600
+	MaxVideoQuery = 80
 	MaxSummaryLen = 1200
 	MaxAnswerLen  = 4000
 )
@@ -138,6 +140,8 @@ func Validate(t Tailoring, path []PathStep) error {
 			return invalidf("skill %d has %d hours, want 1-%d", ts.SkillID, ts.Hours, MaxStepHours)
 		case len(ts.Note) > MaxNoteLen:
 			return invalidf("note for skill %d is too long", ts.SkillID)
+		case len(ts.VideoQuery) > MaxVideoQuery || strings.ContainsAny(ts.VideoQuery, "\n<>"):
+			return invalidf("video query for skill %d is too long or not plain text", ts.SkillID)
 		}
 		pos[ts.SkillID] = i
 	}
@@ -163,6 +167,7 @@ func Apply(t Tailoring, steps []profile.Step) []profile.Step {
 		s := steps[i]
 		s.Hours = ts.Hours
 		s.MentorNote = strings.TrimSpace(ts.Note)
+		s.VideoQuery = strings.TrimSpace(ts.VideoQuery)
 		out = append(out, s)
 	}
 	return out

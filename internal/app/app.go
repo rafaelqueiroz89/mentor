@@ -32,6 +32,7 @@ type Config struct {
 	MentorTimeout time.Duration    // deadline for one Mentor call; default 20s
 	ModelName     string           // shown in notices, e.g. "claude-opus-5-5"
 	Now           func() time.Time // clock, replaceable in tests
+	Links         skills.Links     // official learning material per skill; may be empty
 }
 
 // Service implements Mentor's use cases. It is safe for concurrent use.
@@ -65,6 +66,9 @@ func (s *Service) Skills() []skills.Skill { return s.planner.Graph().All() }
 
 // SkillName returns the name of a skill, or a placeholder for an unknown id.
 func (s *Service) SkillName(id int) string { return s.planner.Graph().Name(id) }
+
+// LinksFor returns the official learning material for a skill, or nil when there is none.
+func (s *Service) LinksFor(id int) []skills.Link { return s.cfg.Links.For(id) }
 
 // Roles lists the role catalog.
 func (s *Service) Roles() []plan.Role { return s.planner.Roles() }

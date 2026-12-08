@@ -39,6 +39,10 @@ func TestValidate(t *testing.T) {
 	tooLong.Steps[0].Note = strings.Repeat("x", mentor.MaxNoteLen+1)
 	badHours := tailoring(7, 33, 113)
 	badHours.Steps[1].Hours = 0
+	longVideo := tailoring(7, 33, 113)
+	longVideo.Steps[0].VideoQuery = strings.Repeat("go ", mentor.MaxVideoQuery)
+	markupVideo := tailoring(7, 33, 113)
+	markupVideo.Steps[2].VideoQuery = "<script>next.js</script>"
 
 	tests := []struct {
 		name    string
@@ -52,6 +56,8 @@ func TestValidate(t *testing.T) {
 		{"prerequisite after child", tailoring(33, 7, 113), "Node.js placed before its prerequisite JavaScript"},
 		{"zero hours", badHours, "hours"},
 		{"long note", tooLong, "too long"},
+		{"long video query", longVideo, "video query"},
+		{"markup in video query", markupVideo, "not plain text"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -75,10 +81,10 @@ func TestApplyKeepsDoneStateAndReorders(t *testing.T) {
 		{SkillID: 2, Name: "b", Hours: 20},
 	}
 	got := mentor.Apply(mentor.Tailoring{Steps: []mentor.TailoredStep{
-		{SkillID: 2, Hours: 5, Note: " skim it "},
+		{SkillID: 2, Hours: 5, Note: " skim it ", VideoQuery: " goroutines for C# developers "},
 		{SkillID: 1, Hours: 8},
 	}}, steps)
-	if len(got) != 2 || got[0].SkillID != 2 || got[0].Hours != 5 || got[0].MentorNote != "skim it" {
+	if len(got) != 2 || got[0].SkillID != 2 || got[0].Hours != 5 || got[0].MentorNote != "skim it" || got[0].VideoQuery != "goroutines for C# developers" {
 		t.Fatalf("Apply() first step = %+v", got[0])
 	}
 	if !got[1].Done || got[1].Reason != "r1" {
