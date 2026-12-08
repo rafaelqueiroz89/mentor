@@ -40,14 +40,14 @@ func TestPagesHaveNoInlineScriptOrStyle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	userURL := resp.Request.URL.String()
+	userURL := profileURL(t, resp)
 	resp.Body.Close()
 	if resp, err = client.PostForm(userURL+"/goal", url.Values{"kind": {"stack"}, "skill_id": {"113"}}); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	page := string(b)
+	page := string(b) + get(t, client, userURL+"?tab=ask") + get(t, client, userURL+"/setup?step=goal")
 	// The CSP blocks inline code, so any of these would silently break the page.
 	for _, bad := range []string{"<script>", "style=", "onclick=", "onsubmit="} {
 		if strings.Contains(page, bad) {
@@ -236,7 +236,7 @@ func TestEmptyPathPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	userURL := resp.Request.URL.String()
+	userURL := profileURL(t, resp)
 	resp.Body.Close()
 	post := func(path string, form url.Values) string {
 		t.Helper()
@@ -260,8 +260,12 @@ func TestEmptyPathPage(t *testing.T) {
 			t.Errorf("emptied path page shows %q", bad)
 		}
 	}
-	page = post("/gaps/52/restore", url.Values{})
-	if !strings.Contains(page, "<progress") || strings.Contains(page, "(restore)") {
+	if path := get(t, client, userURL+"?tab=path"); !strings.Contains(path, "Your path is empty because you removed the remaining gaps") || strings.Contains(path, "Tailor with Mentor") {
+		t.Error("emptied path tab should explain why it is empty")
+	}
+	post("/gaps/52/restore", url.Values{})
+	page = get(t, client, userURL+"?tab=path")
+	if !strings.Contains(page, "<progress") || strings.Contains(get(t, client, userURL+"?tab=gaps"), "(restore)") {
 		t.Error("restore did not bring the step back")
 	}
 }

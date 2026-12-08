@@ -67,7 +67,7 @@ func TestUIMarksAnswerStale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	userURL := resp.Request.URL.String()
+	userURL := profileURL(t, resp)
 	resp.Body.Close()
 
 	post := func(path string, form url.Values) string {
@@ -85,7 +85,8 @@ func TestUIMarksAnswerStale(t *testing.T) {
 	if !strings.Contains(page, "Answered by Mentor") || strings.Contains(page, "changed after this answer") {
 		t.Fatal("fresh answer should not be marked stale")
 	}
-	page = post("/steps/7/toggle", url.Values{"done": {"true"}})
+	post("/steps/7/toggle", url.Values{"done": {"true"}})
+	page = get(t, client, userURL+"?tab=ask")
 	if !strings.Contains(page, "changed after this answer") {
 		t.Error("answer given before marking a step done should be marked stale")
 	}

@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <title>{{.Title}}</title>
+  <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="/"><span class="logo" aria-hidden="true">&#10022;</span>Mentor</a>
+    <a class="brand" href="/"><img class="logo" src="/static/logo.svg" alt="" width="38" height="38">My<span class="gradient-text">Mentor</span></a>
     <span class="mode" title="How Mentor's LLM is configured"><span class="dot{{if .Live}} live{{end}}" aria-hidden="true"></span>{{.Mode}}</span>
   </header>
   <main id="main" tabindex="-1">
-    {{if .Err}}<p class="banner error" role="alert">{{.Err}}</p>{{end}}
+    {{if .Err}}<p class="banner error" role="alert"><span>{{.Err}}</span></p>{{end}}
     {{template "content" .}}
   </main>
 </body>
@@ -23,3 +24,79 @@
 
 {{/* skillOptions renders the skill graph as <option>s; .Selected is a skill id or 0. */}}
 {{define "skillOptions"}}{{$sel := .Selected}}{{range .Skills}}<option value="{{.ID}}"{{if eq $sel .ID}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+
+{{/* skillForm adds or updates a known skill; .Next is where the form returns. */}}
+{{define "skillForm"}}
+<form method="post" action="/u/{{.Page.User.ID}}/skills" class="row">
+  <input type="hidden" name="next" value="{{.Next}}">
+  <label for="sk-skill" class="sr-only">Skill</label>
+  <select id="sk-skill" name="skill_id" required>
+    <option value="">Pick a skill...</option>
+    {{template "skillOptions" (options .Page.AllSkills 0)}}
+  </select>
+  <label for="sk-level" class="sr-only">Level</label>
+  <select id="sk-level" name="level">{{range .Page.Levels}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+  <label for="sk-years" class="sr-only">Years of experience</label>
+  <input id="sk-years" name="years" type="number" min="0" max="60" step="0.5" value="1" class="narrow" inputmode="decimal" title="Years of experience">
+  <button>Add skill</button>
+</form>
+{{end}}
+
+{{/* skillTable lists known skills with remove buttons; .Next is where removal returns. */}}
+{{define "skillTable"}}
+<div class="scroll">
+<table>
+  <caption class="sr-only">Skills you already have</caption>
+  <thead><tr><th scope="col">Skill</th><th scope="col">Level</th><th scope="col">Years</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>
+  {{$id := .Page.User.ID}}{{$next := .Next}}
+  {{range .Page.Skills}}
+    <tr><th scope="row">{{.Name}}</th><td class="level">{{.Level}}</td><td>{{.Years}}</td>
+      <td><form method="post" action="/u/{{$id}}/skills/{{.ID}}/delete">
+        <input type="hidden" name="next" value="{{$next}}">
+        <button class="link" aria-label="Remove {{.Name}} from your skills">remove</button></form></td></tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{end}}
+
+{{/* goalForms are the three ways to pick a goal; .Next is where they return. */}}
+{{define "goalForms"}}
+<div class="choices">
+  <form method="post" action="/u/{{.Page.User.ID}}/goal" class="choice">
+    <input type="hidden" name="kind" value="role"><input type="hidden" name="next" value="{{.Next}}">
+    <span class="icon" aria-hidden="true">&#128188;</span>
+    <h3 class="choice-title">Land a role</h3>
+    <label for="goal-role" class="sr-only">Role</label>
+    <select id="goal-role" name="target">
+      {{range .Page.Roles}}<option value="{{.Key}}"{{if and (eq $.Page.User.Goal.Kind "role") (eq $.Page.User.Goal.Target .Key)}} selected{{end}}>{{.Title}}</option>{{end}}
+    </select>
+    <button class="primary">Aim for this role</button>
+  </form>
+  <form method="post" action="/u/{{.Page.User.ID}}/goal" class="choice">
+    <input type="hidden" name="kind" value="stack"><input type="hidden" name="next" value="{{.Next}}">
+    <span class="icon" aria-hidden="true">&#129520;</span>
+    <h3 class="choice-title">Learn a stack</h3>
+    <label for="goal-stack" class="sr-only">Stack</label>
+    <select id="goal-stack" name="skill_id" required>
+      <option value="">Pick a technology...</option>
+      {{template "skillOptions" (options .Page.AllSkills .Page.GoalSkill)}}
+    </select>
+    <button class="primary">Aim for this stack</button>
+  </form>
+  <form method="post" action="/u/{{.Page.User.ID}}/goal" class="choice">
+    <input type="hidden" name="kind" value="project"><input type="hidden" name="next" value="{{.Next}}">
+    <span class="icon" aria-hidden="true">&#128640;</span>
+    <h3 class="choice-title">Build a project</h3>
+    <label for="goal-project" class="sr-only">Project</label>
+    <input id="goal-project" name="target" placeholder="e.g. a CLI tool" required maxlength="80">
+    <label for="goal-project-skills" class="sr-only">Skills the project needs (pick several)</label>
+    <select id="goal-project-skills" name="skill_id" multiple size="3" required aria-describedby="multi-hint">
+      {{template "skillOptions" (options .Page.AllSkills 0)}}
+    </select>
+    <span id="multi-hint" class="muted small">Ctrl or Cmd + click to pick several.</span>
+    <button class="primary">Aim for this project</button>
+  </form>
+</div>
+{{end}}

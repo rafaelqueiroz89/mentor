@@ -1,0 +1,65 @@
+{{define "content"}}
+{{$id := .User.ID}}
+<div class="wizard">
+  <ol class="stepper" aria-label="Setup progress">
+    {{$no := .StepNo}}
+    {{range $i, $label := (list "You" "Your skills" "Your goal" "Your path")}}
+    {{$n := inc $i}}
+    <li class="{{if lt $n $no}}done{{else if eq $n $no}}current{{end}}"{{if eq $n $no}} aria-current="step"{{end}}>
+      <span class="stepper-dot">{{if lt $n $no}}&#10003;{{else}}{{$n}}{{end}}</span>
+      <span class="stepper-label">{{$label}}</span>
+    </li>
+    {{end}}
+  </ol>
+
+  <section class="card wizard-card" aria-labelledby="wizard-h">
+  {{if eq .Step "skills"}}
+    <p class="eyebrow">Step 2 of 4</p>
+    <h1 id="wizard-h">Hi {{.User.Name}}, what do you <span class="gradient-text">already know</span>?</h1>
+    <p class="lead">Add the languages, frameworks and tools you use today. MyMentor uses them to skip what
+      you know and to discount hours where your experience transfers.</p>
+    {{template "skillForm" (returning . "setup-skills")}}
+    {{if .Skills}}{{template "skillTable" (returning . "setup-skills")}}
+    {{else}}<p class="empty">Nothing yet. Add a skill above, or start from zero.</p>{{end}}
+    <div class="wizard-nav">
+      <span></span>
+      <a class="button primary big" href="/u/{{$id}}/setup?step=goal">{{if .Skills}}Next: pick a goal{{else}}Start from zero{{end}} &rarr;</a>
+    </div>
+
+  {{else if eq .Step "goal"}}
+    <p class="eyebrow">Step 3 of 4</p>
+    <h1 id="wizard-h">Where do you <span class="gradient-text">want to go</span>?</h1>
+    <p class="lead">Pick one. You can change it any time from your dashboard.</p>
+    {{template "goalForms" (returning . "setup-review")}}
+    <div class="wizard-nav">
+      <a class="button" href="/u/{{$id}}/setup?step=skills">&larr; Back to skills</a>
+      <span></span>
+    </div>
+
+  {{else}}
+    {{$p := .Progress}}
+    <p class="eyebrow">Step 4 of 4</p>
+    <h1 id="wizard-h">Your path to <span class="gradient-text">{{.GoalTitle}}</span></h1>
+    {{if .Steps}}
+    <p class="lead">MyMentor found {{len .Gaps}} skills to learn, in order, about {{$p.HoursLeft}} hours in total.
+      Let Mentor tailor it to your background, or open your dashboard.</p>
+    <ol class="preview-steps">
+      {{range .Steps}}<li><span class="preview-no">{{.Index}}</span><span class="step-name">{{.Name}}</span><span class="hours">{{.Hours}}h</span></li>{{end}}
+    </ol>
+    {{else}}
+    <p class="empty">You already have every skill this goal needs. &#127881; Pick a bigger goal or add a skill to learn from the dashboard.</p>
+    {{end}}
+    <div class="wizard-nav">
+      <a class="button" href="/u/{{$id}}/setup?step=goal">&larr; Change goal</a>
+      <div class="row">
+        <a class="button" href="/u/{{$id}}">Open my dashboard</a>
+        {{if .Steps}}<form method="post" action="/u/{{$id}}/tailor" data-busy="Mentor is thinking...">
+          <input type="hidden" name="next" value="path">
+          <button class="primary big">&#10024; Tailor with Mentor</button>
+        </form>{{end}}
+      </div>
+    </div>
+  {{end}}
+  </section>
+</div>
+{{end}}

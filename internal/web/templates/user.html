@@ -5,8 +5,7 @@
   <span class="avatar lg" aria-hidden="true">{{initials .User.Name}}</span>
   <div>
     <h1>{{.User.Name}}</h1>
-    {{if .User.Goal.Kind}}<span class="goal-pill">Goal <strong>{{.GoalTitle}}</strong></span>
-    {{else}}<span class="goal-pill muted">No goal yet: pick one below</span>{{end}}
+    <span class="goal-pill">Goal <strong>{{.GoalTitle}}</strong></span>
   </div>
 </div>
 
@@ -17,108 +16,18 @@
   <div class="stat" role="listitem"><span class="value">{{pct $p.Done $p.Total}}%</span><span class="label">{{$p.Done}} of {{$p.Total}} steps done</span></div>
 </div>
 
-<div class="grid">
-<section class="card" id="profile" aria-labelledby="profile-h">
-  <div class="card-head"><span class="step-badge" aria-hidden="true">1</span><h2 id="profile-h">Skill profile</h2></div>
-  {{if .Skills}}
-  <div class="scroll">
-  <table>
-    <caption class="sr-only">Skills you already have</caption>
-    <thead><tr><th scope="col">Skill</th><th scope="col">Level</th><th scope="col">Years</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-    <tbody>
-    {{range .Skills}}
-      <tr><th scope="row">{{.Name}}</th><td class="level">{{.Level}}</td><td>{{.Years}}</td>
-        <td><form method="post" action="/u/{{$id}}/skills/{{.ID}}/delete">
-          <button class="link" aria-label="Remove {{.Name}} from your skills">remove</button></form></td></tr>
-    {{end}}
-    </tbody>
-  </table>
-  </div>
-  {{else}}<p class="empty">No skills yet. Add what you already know.</p>{{end}}
-  <form method="post" action="/u/{{$id}}/skills" class="row">
-    <label for="sk-skill" class="sr-only">Skill</label>
-    <select id="sk-skill" name="skill_id" required>
-      <option value="">Skill...</option>
-      {{template "skillOptions" (options .AllSkills 0)}}
-    </select>
-    <label for="sk-level" class="sr-only">Level</label>
-    <select id="sk-level" name="level">{{range .Levels}}<option value="{{.}}">{{.}}</option>{{end}}</select>
-    <label for="sk-years" class="sr-only">Years of experience</label>
-    <input id="sk-years" name="years" type="number" min="0" max="60" step="0.5" value="1" class="narrow" inputmode="decimal">
-    <button>Add skill</button>
-  </form>
-
-  <h3 id="goal">Where do you want to go?</h3>
-  <form method="post" action="/u/{{$id}}/goal" class="row">
-    <input type="hidden" name="kind" value="role">
-    <label for="goal-role" class="sr-only">Role</label>
-    <select id="goal-role" name="target">
-      {{range .Roles}}<option value="{{.Key}}"{{if and (eq $.User.Goal.Kind "role") (eq $.User.Goal.Target .Key)}} selected{{end}}>{{.Title}}</option>{{end}}
-    </select>
-    <button>Aim for role</button>
-  </form>
-  <form method="post" action="/u/{{$id}}/goal" class="row">
-    <input type="hidden" name="kind" value="stack">
-    <label for="goal-stack" class="sr-only">Stack</label>
-    <select id="goal-stack" name="skill_id" required>
-      <option value="">New stack...</option>
-      {{template "skillOptions" (options .AllSkills .GoalSkill)}}
-    </select>
-    <button>Aim for stack</button>
-  </form>
-  <form method="post" action="/u/{{$id}}/goal" class="row">
-    <input type="hidden" name="kind" value="project">
-    <label for="goal-project" class="sr-only">Project</label>
-    <input id="goal-project" name="target" placeholder="Project, e.g. CLI tool" required maxlength="80">
-    <label for="goal-project-skills" class="sr-only">Skills the project needs (pick several)</label>
-    <select id="goal-project-skills" name="skill_id" multiple size="3" required aria-describedby="multi-hint">
-      {{template "skillOptions" (options .AllSkills 0)}}
-    </select>
-    <span id="multi-hint" class="muted small">Ctrl or Cmd + click to pick several.</span>
-    <button>Aim for project</button>
-  </form>
-</section>
-
-<section class="card" id="gaps" aria-labelledby="gaps-h">
-  <div class="card-head"><span class="step-badge" aria-hidden="true">2</span><h2 id="gaps-h">Gap analysis</h2></div>
-  {{if not .User.Goal.Kind}}<p class="empty">Set a goal to see what is missing.</p>
-  {{else if and (not .Gaps) .Removed}}<p class="empty">No gaps left, because you removed the rest. Restore one below or add a skill.</p>
-  {{else if not .Gaps}}<p class="empty">No gaps: you already have every skill this goal needs.</p>
-  {{else}}
-  <ul class="list">
-    {{range .Gaps}}
-    <li>
-      <strong>{{.Name}}</strong>
-      <span class="tag {{.Origin}}">{{.Origin}}</span>{{if .Partial}}<span class="tag partial">started</span>{{end}}
-      <span class="muted small">for {{.For}}</span>
-      <form method="post" action="/u/{{$id}}/gaps/{{.SkillID}}/delete" class="inline">
-        <button class="link" aria-label="Remove {{.Name}} from the gaps">remove</button></form>
-    </li>
-    {{end}}
-  </ul>
+<nav class="tabs" aria-label="Dashboard">
+  {{range .Tabs}}
+  <a class="tab{{if eq . $.Tab}} active{{end}}" href="/u/{{$id}}?tab={{.}}"{{if eq . $.Tab}} aria-current="page"{{end}}>{{tabLabel .}}
+    {{if eq . "path"}}<span class="count">{{len $.Steps}}</span>{{else if eq . "gaps"}}<span class="count">{{len $.Gaps}}</span>{{end}}</a>
   {{end}}
-  {{if .Removed}}
-  <div class="muted small removed">Removed by you:
-    {{range .Removed}}<form method="post" action="/u/{{$id}}/gaps/{{.ID}}/restore" class="inline">
-      <button class="link" aria-label="Restore {{.Name}} to the gaps">{{.Name}} (restore)</button></form> {{end}}</div>
-  {{end}}
-  {{if .User.Goal.Kind}}
-  <form method="post" action="/u/{{$id}}/gaps" class="row">
-    <label for="gap-skill" class="sr-only">Skill to learn</label>
-    <select id="gap-skill" name="skill_id" required>
-      <option value="">Add a skill to learn...</option>
-      {{template "skillOptions" (options .AllSkills 0)}}
-    </select>
-    <button>Add gap</button>
-  </form>
-  {{end}}
-</section>
-</div>
+</nav>
 
+{{if eq .Tab "path"}}
 {{with .User.Path}}
 <section class="card" id="path" aria-labelledby="path-h">
   <div class="card-head">
-    <span class="step-badge cool" aria-hidden="true">3</span>
+    <span class="step-badge cool" aria-hidden="true">&#128739;</span>
     <h2 id="path-h" class="grow">Learning path <span class="muted small">v{{.Version}} &middot; {{if eq .Source "mentor"}}tailored by Mentor{{else}}from the skill graph{{end}}</span></h2>
     {{if $.Steps}}<form method="post" action="/u/{{$id}}/tailor" data-busy="Mentor is thinking...">
       <button class="primary">&#10024; {{if eq .Source "mentor"}}Re-tailor with Mentor{{else}}Tailor with Mentor{{end}}</button>
@@ -163,11 +72,59 @@
     </li>
     {{end}}
   </ol>
-  {{else if $.Removed}}<p class="empty">Your path is empty because you removed the remaining gaps. Restore one in Gap analysis to continue.</p>
+  {{else if $.Removed}}<p class="empty">Your path is empty because you removed the remaining gaps. Restore one in the <a href="/u/{{$id}}?tab=gaps">Gaps</a> tab to continue.</p>
   {{else}}<p class="empty">Nothing to learn: you already have every skill this goal needs. &#127881;</p>{{end}}
 </section>
 {{end}}
 
+{{else if eq .Tab "gaps"}}
+<section class="card" id="gaps" aria-labelledby="gaps-h">
+  <div class="card-head"><span class="step-badge" aria-hidden="true">&#129517;</span><h2 id="gaps-h">Gap analysis <span class="muted small">for {{.GoalTitle}}</span></h2></div>
+  {{if and (not .Gaps) .Removed}}<p class="empty">No gaps left, because you removed the remaining gaps. Restore one below or add a skill.</p>
+  {{else if not .Gaps}}<p class="empty">No gaps: you already have every skill this goal needs.</p>
+  {{else}}
+  <ul class="list">
+    {{range .Gaps}}
+    <li>
+      <strong>{{.Name}}</strong>
+      <span class="tag {{.Origin}}">{{.Origin}}</span>{{if .Partial}}<span class="tag partial">started</span>{{end}}
+      <span class="muted small">for {{.For}}</span>
+      <form method="post" action="/u/{{$id}}/gaps/{{.SkillID}}/delete" class="inline">
+        <button class="link" aria-label="Remove {{.Name}} from the gaps">remove</button></form>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
+  {{if .Removed}}
+  <div class="muted small removed">Removed by you:
+    {{range .Removed}}<form method="post" action="/u/{{$id}}/gaps/{{.ID}}/restore" class="inline">
+      <button class="link" aria-label="Restore {{.Name}} to the gaps">{{.Name}} (restore)</button></form> {{end}}</div>
+  {{end}}
+  <form method="post" action="/u/{{$id}}/gaps" class="row">
+    <label for="gap-skill" class="sr-only">Skill to learn</label>
+    <select id="gap-skill" name="skill_id" required>
+      <option value="">Add a skill to learn...</option>
+      {{template "skillOptions" (options .AllSkills 0)}}
+    </select>
+    <button>Add gap</button>
+  </form>
+</section>
+
+{{else if eq .Tab "profile"}}
+<div class="grid">
+<section class="card" id="profile" aria-labelledby="profile-h">
+  <div class="card-head"><span class="step-badge" aria-hidden="true">&#128100;</span><h2 id="profile-h">Skills you know</h2></div>
+  {{if .Skills}}{{template "skillTable" (returning . "profile")}}{{else}}<p class="empty">No skills yet. Add what you already know.</p>{{end}}
+  {{template "skillForm" (returning . "profile")}}
+</section>
+<section class="card" id="goal" aria-labelledby="goal-h">
+  <div class="card-head"><span class="step-badge cool" aria-hidden="true">&#127919;</span><h2 id="goal-h">Change your goal</h2></div>
+  <p class="muted">Now: <strong>{{.GoalTitle}}</strong>. Done steps that are still needed stay done.</p>
+  {{template "goalForms" (returning . "path")}}
+</section>
+</div>
+
+{{else}}
 <section class="card" id="ask" aria-labelledby="ask-h">
   <div class="card-head"><span class="step-badge ok" aria-hidden="true">?</span><h2 id="ask-h">Ask Mentor</h2></div>
   <form method="post" action="/u/{{$id}}/ask" class="row" data-busy="Mentor is thinking...">
@@ -181,14 +138,15 @@
     {{if .Stale}}<p class="banner info" role="status"><span>Your profile or path changed after this answer. Ask again for an up-to-date answer.</span></p>{{end}}
     {{if .Notice}}<p class="banner warn" role="status"><span><strong>Fallback:</strong> {{.Notice}}</span></p>{{end}}
     <div class="reply">
-      <span class="avatar mentor" aria-hidden="true">&#10022;</span>
+      <img class="avatar mentor" src="/static/logo.svg" alt="">
       <div class="bubble a">
         <p class="answer-text">{{.Text}}</p>
         <p class="meta">{{if eq .Source "mentor"}}Answered by Mentor{{else}}Answered from your path (no LLM){{end}} at <time datetime="{{iso .At}}">{{clock .At}}</time></p>
       </div>
     </div>
   </div>
-  {{end}}
+  {{else}}<p class="empty">Ask anything about your path: what to do next, what you can skip, how to practise.</p>{{end}}
   <p class="muted small">Mentor calls time out after {{.Timeout}}.</p>
 </section>
+{{end}}
 {{end}}

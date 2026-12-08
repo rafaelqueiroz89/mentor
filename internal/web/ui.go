@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,34 +15,64 @@ import (
 	"github.com/rafaelqueiroz89/mentor/internal/skills"
 )
 
+// Pages a form can return to, under /u/{id}. A form names one in its hidden "next" field; the
+// value is looked up here, never used as a URL, so a crafted form cannot redirect elsewhere.
+var returnTo = map[string]string{
+	"setup-skills": "/setup?step=skills",
+	"setup-goal":   "/setup?step=goal",
+	"setup-review": "/setup?step=review",
+	"path":         "?tab=path",
+	"gaps":         "?tab=gaps",
+	"profile":      "?tab=profile",
+	"ask":          "?tab=ask",
+}
+
+// Dashboard tabs, in display order.
+var tabs = []string{"path", "gaps", "profile", "ask"}
+
+// Setup wizard steps, in order. Naming yourself on the home page is step 1.
+var setupSteps = []string{"skills", "goal", "review"}
+
 // formHandler handles a parsed UI form post and returns the outcome; form turns it into a redirect.
 type formHandler func(r *http.Request) error
 
 // form parses the body before h runs, so a malformed or oversized form never changes state, then
-// redirects back to the user page (POST, redirect, GET) at anchor.
-func (s *Server) form(anchor string, h formHandler) http.Handler {
+// redirects (POST, redirect, GET) to the page the form names in "next", or to next by default.
+func (s *Server) form(next string, h formHandler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		err := parseForm(r)
 		if err == nil {
 			err = h(r)
 		}
-		s.back(w, r, err, anchor)
+		if _, ok := returnTo[r.PostForm.Get("next")]; ok {
+			next = r.PostForm.Get("next")
+		}
+		s.back(w, r, err, next)
 	})
 }
 
-// back redirects to the user page after a form post. Validation errors come back as a flash
+// back redirects to a page of the user after a form post. Validation errors come back as a flash
 // message so the user stays on the page; anything else is an error page.
-func (s *Server) back(w http.ResponseWriter, r *http.Request, err error, anchor string) {
-	target := "/u/" + url.PathEscape(r.PathValue("id"))
+func (s *Server) back(w http.ResponseWriter, r *http.Request, err error, next string) {
+	target := "/u/" + url.PathEscape(r.PathValue("id")) + returnTo[next]
 	if err != nil {
 		code, msg := s.statusOf(r, err)
 		if code != http.StatusBadRequest && code != http.StatusNotFound {
 			http.Error(w, msg, code)
 			return
 		}
-		target += "?err=" + url.QueryEscape(msg)
+		target = withParam(target, "err", msg)
 	}
-	http.Redirect(w, r, target+anchor, http.StatusSeeOther)
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+// withParam appends one query parameter to a local URL.
+func withParam(target, key, value string) string {
+	sep := "?"
+	if strings.Contains(target, "?") {
+		sep = "&"
+	}
+	return target + sep + key + "=" + url.QueryEscape(value)
 }
 
 // render executes a page into a buffer first, so a template error becomes a clean 500 instead
@@ -86,9 +117,10 @@ func (s *Server) uiIndex(w http.ResponseWriter, r *http.Request) {
 		s.uiError(w, r, err)
 		return
 	}
-	s.render(w, r, "index.html", indexPage{layoutData: s.layout(r, "Mentor"), Users: users})
+	s.render(w, r, "index.html", indexPage{layoutData: s.layout(r, "MyMentor"), Users: users})
 }
 
+// uiCreateUser creates a profile and starts the setup wizard.
 func (s *Server) uiCreateUser(w http.ResponseWriter, r *http.Request) {
 	err := parseForm(r)
 	var u profile.User
@@ -104,7 +136,7 @@ func (s *Server) uiCreateUser(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/?err="+url.QueryEscape(msg), http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, "/u/"+url.PathEscape(u.ID), http.StatusSeeOther)
+	http.Redirect(w, r, "/u/"+url.PathEscape(u.ID)+returnTo["setup-skills"], http.StatusSeeOther)
 }
 
 type skillRow struct {
@@ -120,6 +152,7 @@ type stepRow struct {
 	IsNext bool
 }
 
+// userPage is the model for both the setup wizard and the dashboard.
 type userPage struct {
 	layoutData
 	User      profile.User
@@ -134,16 +167,17 @@ type userPage struct {
 	Steps     []stepRow
 	Progress  app.Progress
 	Timeout   string
+
+	Tab    string   // dashboard: the open tab
+	Tabs   []string // dashboard: every tab, in order
+	Step   string   // wizard: the current step
+	StepNo int      // wizard: the step's number, counting the name on the home page as 1
 }
 
-func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
-	u, err := s.svc.User(r.Context(), r.PathValue("id"))
-	if err != nil {
-		s.uiError(w, r, err)
-		return
-	}
+// userModel loads everything the user pages show.
+func (s *Server) userModel(r *http.Request, u profile.User) userPage {
 	p := userPage{
-		layoutData: s.layout(r, u.Name+" - Mentor"),
+		layoutData: s.layout(r, u.Name+" - MyMentor"),
 		User:       u,
 		AllSkills:  s.svc.Skills(),
 		Roles:      s.svc.Roles(),
@@ -152,6 +186,7 @@ func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
 		Gaps:       s.svc.GapsOf(u),
 		Progress:   app.ProgressOf(u),
 		Timeout:    s.svc.MentorTimeout().String(),
+		Tabs:       tabs,
 	}
 	if u.Goal.Kind == profile.GoalStack && len(u.Goal.SkillIDs) > 0 {
 		p.GoalSkill = u.Goal.SkillIDs[0]
@@ -168,7 +203,55 @@ func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
 			p.Steps = append(p.Steps, stepRow{Step: st, Index: i + 1, IsNext: hasNext && st.SkillID == next.SkillID})
 		}
 	}
+	return p
+}
+
+// uiUser shows the dashboard, one tab at a time. A user without a goal has not finished setup,
+// so they go to the wizard instead, keeping any flash message.
+func (s *Server) uiUser(w http.ResponseWriter, r *http.Request) {
+	u, err := s.svc.User(r.Context(), r.PathValue("id"))
+	if err != nil {
+		s.uiError(w, r, err)
+		return
+	}
+	if u.Goal.IsZero() {
+		target := "/u/" + url.PathEscape(u.ID) + "/setup"
+		if msg := r.URL.Query().Get("err"); msg != "" {
+			target = withParam(target, "err", msg)
+		}
+		http.Redirect(w, r, target, http.StatusSeeOther)
+		return
+	}
+	p := s.userModel(r, u)
+	p.Tab = r.URL.Query().Get("tab")
+	if !slices.Contains(tabs, p.Tab) {
+		p.Tab = tabs[0]
+	}
 	s.render(w, r, "user.html", p)
+}
+
+// uiSetup shows the first-use wizard: skills you have, then your goal, then the path it gives.
+// Without a valid ?step= it opens the first step the user has not done.
+func (s *Server) uiSetup(w http.ResponseWriter, r *http.Request) {
+	u, err := s.svc.User(r.Context(), r.PathValue("id"))
+	if err != nil {
+		s.uiError(w, r, err)
+		return
+	}
+	p := s.userModel(r, u)
+	p.Title = "Set up - MyMentor"
+	p.Step = r.URL.Query().Get("step")
+	switch {
+	case slices.Contains(setupSteps, p.Step) && (p.Step != "review" || !u.Goal.IsZero()):
+	case len(u.Skills) == 0 && u.Goal.IsZero():
+		p.Step = "skills"
+	case u.Goal.IsZero():
+		p.Step = "goal"
+	default:
+		p.Step = "review"
+	}
+	p.StepNo = slices.Index(setupSteps, p.Step) + 2
+	s.render(w, r, "setup.html", p)
 }
 
 func (s *Server) uiUpsertSkill(r *http.Request) error {
@@ -258,4 +341,10 @@ func (s *Server) uiTailor(r *http.Request) error {
 func (s *Server) uiAsk(r *http.Request) error {
 	_, err := s.svc.Ask(r.Context(), r.PathValue("id"), r.PostForm.Get("question"))
 	return err
+}
+
+// withNext pairs a page with the "next" target for a shared form partial.
+type withNext struct {
+	Page userPage
+	Next string
 }

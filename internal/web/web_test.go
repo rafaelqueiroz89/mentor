@@ -210,7 +210,7 @@ func TestUIFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	userURL := resp.Request.URL.String() // the client followed the 303 to /u/{id}
+	userURL := profileURL(t, resp)
 	if !strings.Contains(userURL, "/u/") {
 		t.Fatalf("create redirected to %s", userURL)
 	}
@@ -307,7 +307,7 @@ func TestUIRejectsBadFormValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	userURL := resp.Request.URL.String()
+	userURL := profileURL(t, resp)
 
 	tests := []struct {
 		name, path string

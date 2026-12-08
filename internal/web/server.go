@@ -71,7 +71,7 @@ type Server struct {
 // New parses the templates and returns a Server.
 func New(svc Service, log *slog.Logger, opts Options) (*Server, error) {
 	s := &Server{svc: svc, log: log, opts: opts, pages: map[string]*template.Template{}}
-	for _, page := range []string{"index.html", "user.html"} {
+	for _, page := range []string{"index.html", "user.html", "setup.html"} {
 		t, err := template.New(page).Funcs(funcs).ParseFS(assets, "templates/layout.html", "templates/"+page)
 		if err != nil {
 			return nil, fmt.Errorf("parse template %s: %w", page, err)
@@ -117,15 +117,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.uiIndex)
 	mux.HandleFunc("POST /users", s.uiCreateUser)
 	mux.HandleFunc("GET /u/{id}", s.uiUser)
-	mux.Handle("POST /u/{id}/skills", s.form("#profile", s.uiUpsertSkill))
-	mux.Handle("POST /u/{id}/skills/{skillID}/delete", s.form("#profile", s.uiRemoveSkill))
-	mux.Handle("POST /u/{id}/goal", s.form("#goal", s.uiSetGoal))
-	mux.Handle("POST /u/{id}/gaps", s.form("#gaps", s.uiAddGap))
-	mux.Handle("POST /u/{id}/gaps/{skillID}/delete", s.form("#gaps", s.uiRemoveGap))
-	mux.Handle("POST /u/{id}/gaps/{skillID}/restore", s.form("#gaps", s.uiRestoreGap))
-	mux.Handle("POST /u/{id}/steps/{skillID}/toggle", s.form("#path", s.uiToggleStep))
-	mux.Handle("POST /u/{id}/tailor", s.form("#path", s.uiTailor))
-	mux.Handle("POST /u/{id}/ask", s.form("#ask", s.uiAsk))
+	mux.HandleFunc("GET /u/{id}/setup", s.uiSetup)
+	mux.Handle("POST /u/{id}/skills", s.form("profile", s.uiUpsertSkill))
+	mux.Handle("POST /u/{id}/skills/{skillID}/delete", s.form("profile", s.uiRemoveSkill))
+	mux.Handle("POST /u/{id}/goal", s.form("path", s.uiSetGoal))
+	mux.Handle("POST /u/{id}/gaps", s.form("gaps", s.uiAddGap))
+	mux.Handle("POST /u/{id}/gaps/{skillID}/delete", s.form("gaps", s.uiRemoveGap))
+	mux.Handle("POST /u/{id}/gaps/{skillID}/restore", s.form("gaps", s.uiRestoreGap))
+	mux.Handle("POST /u/{id}/steps/{skillID}/toggle", s.form("path", s.uiToggleStep))
+	mux.Handle("POST /u/{id}/tailor", s.form("path", s.uiTailor))
+	mux.Handle("POST /u/{id}/ask", s.form("ask", s.uiAsk))
 
 	static, _ := fs.Sub(assets, "static") // the embed pattern guarantees the directory
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noListing(http.FileServerFS(static))))
@@ -161,8 +162,12 @@ var funcs = template.FuncMap{
 		}
 		return t.Local().Format("15:04:05")
 	},
-	"iso":      func(t time.Time) string { return t.Format(time.RFC3339) },
-	"initials": initials,
+	"iso":       func(t time.Time) string { return t.Format(time.RFC3339) },
+	"initials":  initials,
+	"returning": func(p userPage, next string) withNext { return withNext{p, next} },
+	"tabLabel":  tabLabel,
+	"list":      func(items ...string) []string { return items },
+	"inc":       func(i int) int { return i + 1 },
 }
 
 // initials returns up to two uppercase initials for an avatar, for example "Ada Lovelace" -> "AL".
@@ -183,4 +188,19 @@ func initials(name string) string {
 		return "?"
 	}
 	return string(out)
+}
+
+// tabLabel is the visible name of a dashboard tab.
+func tabLabel(tab string) string {
+	switch tab {
+	case "path":
+		return "Learning path"
+	case "gaps":
+		return "Gaps"
+	case "profile":
+		return "Profile & goal"
+	case "ask":
+		return "Ask Mentor"
+	}
+	return tab
 }

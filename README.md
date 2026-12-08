@@ -1,4 +1,4 @@
-# Mentor
+# MyMentor
 
 [![ci](https://github.com/rafaelqueiroz89/mentor/actions/workflows/ci.yml/badge.svg)](https://github.com/rafaelqueiroz89/mentor/actions/workflows/ci.yml)
 
@@ -16,11 +16,11 @@ down or wrong, Mentor keeps working on the deterministic path and says why.
 
 | Capability | Where |
 |---|---|
-| Skill profile: skills, level, years, goal | UI section 1; `PUT /api/users/{id}/skills`, `PUT /api/users/{id}/goal` |
-| Gap analysis from `skills.json` (`parent_id`), add/remove skills | UI section 2; `GET/POST /api/users/{id}/gaps`, `DELETE /api/users/{id}/gaps/{skillID}`, `POST .../gaps/{skillID}/restore` |
-| Learning path with time estimates and the reason for each | UI section 3; `GET /api/users/{id}/path` |
+| Skill profile: skills, level, years, goal | Setup wizard, "Profile & goal" tab; `PUT /api/users/{id}/skills`, `PUT /api/users/{id}/goal` |
+| Gap analysis from `skills.json` (`parent_id`), add/remove skills | "Gaps" tab; `GET/POST /api/users/{id}/gaps`, `DELETE /api/users/{id}/gaps/{skillID}`, `POST .../gaps/{skillID}/restore` |
+| Learning path with time estimates and the reason for each | "Learning path" tab; `GET /api/users/{id}/path` |
 | Progress: mark done, what's next, recompute on change | step checkboxes, "Path recomputed because..." line; `PUT/DELETE .../path/steps/{skillID}/done`, `GET .../next` |
-| Agent feature: Mentor (Claude) tailors the path and answers questions | "Tailor with Mentor", "Ask Mentor"; `POST .../path/tailor`, `POST .../ask` |
+| Agent feature: Mentor (Claude) tailors the path and answers questions | "Tailor with Mentor" (wizard and path tab), "Ask Mentor" tab; `POST .../path/tailor`, `POST .../ask` |
 
 ## Run it locally
 
@@ -129,6 +129,11 @@ internal/app          use cases; calls Mentor with a deadline and falls back
 internal/web          REST API + html/template UI; declares the Service interface it consumes
 .github/workflows     CI: gofmt, vet, go test -race
 ```
+
+A new profile goes through a three-step setup wizard (skills, goal, path preview) at
+`/u/{id}/setup`; once it has a goal, `/u/{id}` is a dashboard with four tabs (`?tab=path`,
+`gaps`, `profile`, `ask`). Forms say where to return with a `next` field that is looked up in
+a fixed table, so it can never redirect off the site.
 
 The UI is plain HTML forms (POST, redirect, GET) and works without JavaScript; one small script
 only shows "Mentor is thinking..." during a call. Every control has a label, step toggles expose

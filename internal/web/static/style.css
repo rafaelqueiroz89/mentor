@@ -82,11 +82,8 @@ tbody th { font-weight: 600; }
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
 }
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-weight: 800; font-size: 20px; text-decoration: none; }
-.logo {
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
-  background: var(--grad); color: var(--on-grad); font-size: 18px; box-shadow: 0 6px 20px color-mix(in srgb, var(--pink) 45%, transparent);
-}
+.brand { display: inline-flex; align-items: center; gap: 2px; color: var(--text); font-weight: 800; font-size: 20px; text-decoration: none; }
+.logo { width: 38px; height: 38px; filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--pink) 45%, transparent)); }
 .mode { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 25%, transparent); }
 .dot.live { background: var(--green); box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 25%, transparent); animation: pulse 2s ease-in-out infinite; }
@@ -135,7 +132,7 @@ form.inline { display: inline; }
   background: var(--grad); color: var(--on-grad); font-weight: 800; letter-spacing: .02em;
 }
 .avatar.lg { width: 64px; height: 64px; font-size: 24px; box-shadow: 0 10px 30px color-mix(in srgb, var(--violet) 45%, transparent); }
-.avatar.mentor { background: var(--grad-cool); width: 36px; height: 36px; font-size: 15px; }
+.avatar.mentor { width: 40px; height: 40px; padding: 4px; background: var(--surface-2); border: 1px solid var(--line); }
 .who { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 8px 0 var(--gap); }
 .who .goal-pill { margin-top: 6px; }
 .goal-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--line); }
@@ -150,18 +147,21 @@ form.inline { display: inline; }
 .stat:nth-child(4) .value { color: var(--green); }
 
 /* Buttons */
+.button, button {
+  display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: inherit;
+}
 button {
   cursor: pointer; padding: 9px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 600;
   transition: transform .12s, box-shadow .15s, border-color .15s, background .15s;
 }
 button:hover { border-color: var(--violet); }
 button:active { transform: translateY(1px); }
-button.primary {
+button.primary, .button.primary {
   border: 0; color: var(--on-grad); background: var(--grad); background-size: 160% 100%;
   box-shadow: 0 8px 24px color-mix(in srgb, var(--pink) 40%, transparent);
 }
-button.primary:hover { background-position: 100% 0; box-shadow: 0 10px 30px color-mix(in srgb, var(--pink) 55%, transparent); transform: translateY(-1px); }
-button.big { padding: 13px 22px; font-size: 16px; }
+button.primary:hover, .button.primary:hover { background-position: 100% 0; box-shadow: 0 10px 30px color-mix(in srgb, var(--pink) 55%, transparent); transform: translateY(-1px); }
+button.big, .button.big { padding: 13px 22px; font-size: 16px; }
 button.link { border: 0; background: none; color: var(--muted); padding: 2px 6px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 button.link:hover { color: var(--pink); }
 button:disabled { opacity: .75; cursor: progress; }
@@ -251,3 +251,49 @@ progress::-moz-progress-bar { background: var(--grad-ok); border-radius: 999px; 
   .bubble { max-width: 100%; }
   .stat .value { font-size: 22px; }
 }
+
+/* Link styled as a button */
+.button { cursor: pointer; padding: 9px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 600; transition: transform .12s, border-color .15s; }
+.button:hover { border-color: var(--violet); }
+.brand .logo { margin-right: 8px; }
+
+/* Dashboard tabs */
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 var(--gap); padding: 6px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.tab { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 12px; color: var(--muted); font-weight: 700; text-decoration: none; transition: background .15s, color .15s; }
+.tab:hover { color: var(--text); background: var(--surface-2); }
+.tab.active { color: var(--on-grad); background: var(--grad); box-shadow: 0 6px 18px color-mix(in srgb, var(--pink) 35%, transparent); }
+.count { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); }
+.tab.active .count { background: rgba(255, 255, 255, .25); }
+
+/* Setup wizard */
+.wizard { max-width: 860px; margin: 0 auto; }
+.stepper { list-style: none; display: flex; gap: 8px; padding: 0; margin: 8px 0 24px; counter-reset: s; }
+.stepper li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; }
+.stepper li:not(:last-child)::after { content: ""; position: absolute; top: 17px; left: calc(50% + 22px); right: calc(-50% + 22px); height: 2px; background: var(--line); }
+.stepper li.done:not(:last-child)::after { background: var(--grad-ok); }
+.stepper-dot { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--line); background: var(--bg); font-weight: 800; }
+.stepper li.done .stepper-dot { border: 0; background: var(--grad-ok); color: #06281d; }
+.stepper li.current { color: var(--text); }
+.stepper li.current .stepper-dot { border: 0; background: var(--grad); color: var(--on-grad); box-shadow: 0 0 0 6px color-mix(in srgb, var(--pink) 20%, transparent); }
+.wizard-card { padding: clamp(22px, 4vw, 40px); }
+.wizard-card h1 { font-size: clamp(26px, 4vw, 38px); font-weight: 800; letter-spacing: -.02em; }
+.eyebrow { margin: 0 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--pink); }
+.lead { color: var(--muted); font-size: 16px; max-width: 620px; margin: 12px 0 20px; }
+.wizard-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); }
+.wizard-nav .row { margin: 0; }
+.preview-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.preview-steps li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.preview-steps .step-name { flex: 1; }
+.preview-no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--grad); color: var(--on-grad); font-weight: 800; font-size: 13px; }
+
+/* Goal choices */
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px; }
+.choice { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); transition: border-color .15s, transform .15s; }
+.choice:hover, .choice:focus-within { border-color: var(--violet); transform: translateY(-2px); }
+.choice-title { margin: 0; font-size: 17px; color: var(--text); text-transform: none; letter-spacing: 0; }
+.choice select, .choice input:not([type=hidden]) { width: 100%; }
+.choice button { margin-top: auto; justify-content: center; }
+@media (max-width: 520px) { .stepper-label { font-size: 11px; } .tab { padding: 8px 10px; } }
+.hero-logo { display: block; margin: 0 auto 12px; filter: drop-shadow(0 12px 30px color-mix(in srgb, var(--pink) 45%, transparent)); animation: float 5s ease-in-out infinite; }
+.tagline { margin: 8px 0 0 !important; font-size: 22px !important; font-weight: 700; color: var(--text) !important; }
+@keyframes float { 50% { transform: translateY(-6px) rotate(-3deg); } }

@@ -1,6 +1,8 @@
 {{define "content"}}
 <section class="hero" aria-labelledby="intro">
-  <h1 id="intro">Go <span class="gradient-text">beyond your stack</span></h1>
+  <img class="hero-logo" src="/static/logo.svg" alt="" width="96" height="96">
+  <h1 id="intro">My<span class="gradient-text">Mentor</span></h1>
+  <p class="tagline">Go beyond your stack.</p>
   <p>Tell Mentor what you know and where you want to go. It finds the gaps in the skill graph,
     builds an ordered path with time estimates, and uses Claude to tailor it to you.</p>
   <form method="post" action="/users" class="row">
@@ -30,7 +32,7 @@
 
 {{if .Users}}
 <section class="card" aria-labelledby="profiles">
-  <div class="card-head"><span class="step-badge cool" aria-hidden="true">{{len .Users}}</span><h2 id="profiles">Profiles</h2></div>
+  <div class="card-head"><span class="step-badge cool" aria-hidden="true">{{len .Users}}</span><h2 id="profiles">Welcome back</h2></div>
   <ul class="profiles">
     {{range .Users}}
     <li><a class="profile-link" href="/u/{{.ID}}">
